@@ -68,10 +68,16 @@ npm run build
     cp .env.example .env
     sed -i -E '/^VITE_(IS_TEST|PUSHER_APP_KEY)=/d' .env
     printf '\nVITE_IS_TEST=false\nVITE_PUSHER_APP_KEY=f0111a02782708da651f\n' >> .env
+    mv vite.config.js vite.upstream.config.js
     cp "$work/backend/vite.config.ts.react" vite.config.js
     CYPRESS_INSTALL_BINARY=0 npm ci
-    npm test -- tests/unit/helpers/tasks/consulting-hours-warning.test.ts
+    for suite in tests/unit/components/{ClientFileLibraryFolders,ComboboxSearchRefresh}.test.ts \
+        tests/unit/helpers/{consulting-hours,tasks/consulting-hours-warning}.test.ts; do
+        test -s "$suite"
+    done
+    npm test -- --maxWorkers=2
     npm run build
+    [[ -z $(find dist -type f -iname '*sentry*' -print -quit) ]] || fail "Unexpected Sentry asset in the self-hosted UI"
 )
 rm -f public/index.html
 find public -maxdepth 1 -name 'bundle.*.js' -delete
