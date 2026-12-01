@@ -13,5 +13,5 @@ jobs:
     uses: IntegrateCore/invoiceninja/.github/workflows/integratecore-candidate.yml@3891983ee48b2b15477bcd5250f7a24495fa8af0
     with:
       release_sha: 3891983ee48b2b15477bcd5250f7a24495fa8af0
-      backend_sha: 173ff5a8362e49956b1bdb59197b286aa449e1c8
+      backend_sha: 00d0393f7035c9aef53e1d3424fd96e4fb2f5826
       ui_sha: 98090aa2595fddca5d1e8433c4436d1292245ec7
