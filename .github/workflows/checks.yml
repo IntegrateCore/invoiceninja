@@ -1,0 +1,61 @@
+name: Pull request checks
+on:
+  pull_request:
+    branches: [dev, main]
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.0
+        ports: ['3306/tcp']
+        env:
+          MYSQL_DATABASE: ninja
+          MYSQL_ROOT_PASSWORD: testing
+        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=4s --health-retries=20
+    env:
+      APP_ENV: testing
+      APP_URL: http://ninja.test
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_HOST1: 127.0.0.1
+      DB_DATABASE: ninja
+      DB_DATABASE1: ninja
+      DB_DATABASE3: ninja
+      DB_USERNAME: root
+      DB_USERNAME1: root
+      DB_PASSWORD: testing
+      DB_PASSWORD1: testing
+      MULTI_DB_ENABLED: 'false'
+      NINJA_ENVIRONMENT: selfhost
+      CACHE_DRIVER: array
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      SCOUT_DRIVER: 'null'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          extensions: bcmath, gd, imagick, intl, mbstring, pdo_mysql, pdo_sqlite, soap, zip
+          tools: composer:v2
+          coverage: none
+      - run: composer install --no-scripts --no-interaction --no-progress --prefer-dist
+      - name: Check release scripts and fork regressions
+        env:
+          DB_PORT: ${{ job.services.mysql.ports[3306] }}
+          DB_PORT1: ${{ job.services.mysql.ports[3306] }}
+        run: |
+          export APP_KEY="base64:$(openssl rand -base64 32)"
+          bash scripts/integratecore-release/test-release-gates.sh
+          bash scripts/integratecore-release/test-candidate.sh

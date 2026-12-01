@@ -1,0 +1,85 @@
+name: Release
+on:
+  push:
+    branches: [dev, main]
+permissions: {}
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'IntegrateCore/invoiceninja' && !github.event.deleted
+    name: Test and resolve image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    outputs:
+      handoff: ${{ steps.image.outputs.handoff }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Look up an already verified dev deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/integratecore-release/select-staged.sh "$RUNNER_TEMP/handoff.json"
+      - id: staged
+        run: test ! -s "$RUNNER_TEMP/handoff.json" || echo 'ready=true' >> "$GITHUB_OUTPUT"
+      - if: steps.staged.outputs.ready != 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - if: steps.staged.outputs.ready != 'true'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          extensions: bcmath, gd, imagick, intl, mbstring, pdo_mysql, soap, zip
+          tools: composer:v2
+          coverage: none
+      - if: steps.staged.outputs.ready != 'true'
+        name: Build, test, publish privately and boot the image
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/integratecore-release/test-release-gates.sh
+          bash scripts/integratecore-release/candidate.sh "$GITHUB_SHA" "$(cat scripts/integratecore-release/ui-revision)" "$GITHUB_ACTOR" "$RUNNER_TEMP/handoff.json"
+      - id: image
+        run: echo "handoff=$(jq -c . "$RUNNER_TEMP/handoff.json")" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Deploy and verify ${{ github.ref_name }}
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ github.ref_name == 'dev' && 'development' || 'production' }}
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/integratecore-release
+      - name: Install the digest and verify the live application
+        env:
+          HANDOFF: ${{ needs.prepare.outputs.handoff }}
+          REGISTRY_TOKEN: ${{ github.token }}
+          SSH_HOST: ${{ secrets.RELEASE_HOST }}
+          SSH_PORT: ${{ secrets.RELEASE_PORT }}
+          SSH_KEY: ${{ secrets.RELEASE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.RELEASE_KNOWN_HOSTS }}
+          RELAY_KEY: ${{ secrets.RELEASE_RELAY_KEY }}
+        run: |
+          printf '%s\n' "$HANDOFF" > "$RUNNER_TEMP/handoff.json"
+          bash scripts/integratecore-release/send.sh "$RUNNER_TEMP/handoff.json"
+      - name: Record the verified commit and image digest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-deployment
+          path: ${{ runner.temp }}/handoff.json
+          if-no-files-found: error
+          retention-days: 60

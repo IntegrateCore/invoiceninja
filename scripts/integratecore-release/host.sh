@@ -2,7 +2,7 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-[[ $# -ge 3 ]] || fail "Usage: host.sh staging|production preflight|apply|accept|receipt HANDOFF [ACCEPTANCE_OR_RECEIPT]"
+[[ $# -ge 3 ]] || fail "Usage: host.sh staging|production preflight|apply|apply-branch|accept|receipt HANDOFF [ACCEPTANCE_OR_RECEIPT]"
 target=$1 action=$2
 read_handoff "$3"
 case "$target" in
@@ -11,7 +11,7 @@ case "$target" in
     *) fail "Unknown environment" ;;
 esac
 case "$action" in
-    preflight|apply) ;;
+    preflight|apply|apply-branch) ;;
     accept|receipt) [[ $target == staging ]] || fail "Acceptance and receipts are staging-only" ;;
     *) fail "Unknown action" ;;
 esac
@@ -94,13 +94,14 @@ healthy "$app" || fail "Existing app is not healthy"
 "${compose[@]}" config --quiet
 [[ -r .env && -r $base ]] || fail "Missing deployment configuration"
 echo "Preflight passed: $target; digest $image"
-[[ $action == apply ]] || exit 0
+[[ $action != preflight ]] || exit 0
 
 [[ ! -e releases/recovery-required ]] || fail "Resolve the previous release recovery first"
 if assert_live; then
+    migrations_ready "$app" && web_routes_ready "$app" || fail "Running release failed verification"
     echo "Already healthy on $image"
 else
-    # No credentials are sent to the host. Use its existing read-only GHCR login.
+    # The automated receiver supplies a temporary, read-only registry login.
     docker pull "$image"
     verify_labels "$image" || fail "Candidate labels do not match the handoff"
     verify_runtime "$image" || fail "Candidate runtime check failed"
@@ -119,6 +120,12 @@ else
     next=(docker compose --project-name "$project" -f "$base" -f "$backup/override.next.yml")
     "${next[@]}" config --quiet
 
+    if [[ $action == apply-branch ]]; then
+        require_branch_head "$target" "$backend"
+    fi
+    storage=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/www/html/storage"}}{{.Source}}{{end}}{{end}}' "$app")
+    [[ $storage == "$root/storage" && -d $storage ]] || fail "Unexpected application storage mount"
+
     # Stop writes before the dump. A failed migration may require restoring the
     # DB; never automatically start older code against a partially migrated DB.
     printf '%s\n' "$backup" > releases/recovery-required
@@ -136,15 +143,19 @@ else
     ' > "$backup/database-before.sql"
     test -s "$backup/database-before.sql"
     grep -q '^-- Dump completed' "$backup/database-before.sql"
-    [[ $(available "$root") -ge $reserve ]] || fail "Disk reserve insufficient after dump"
+    tar --acls --xattrs -C "$root" -czf "$backup/storage-before.tar.gz" storage
+    tar -tzf "$backup/storage-before.tar.gz" >/dev/null
+    [[ $(available "$root") -ge $reserve ]] || fail "Disk reserve insufficient after backup"
 
     # Place the digest where normal Compose operations will reuse it.
     cp "$backup/override.next.yml" "$override.next"
     mv -T "$override.next" "$override"
     installed=(docker compose --project-name "$project" -f "$base" -f "$override")
     touch "$backup/candidate-start-attempted"
+    # The on-prem stack uses APP_ENV=local. Run migrations explicitly on both targets.
+    "${installed[@]}" run --rm --no-deps --pull never --user www-data invoiceninja php artisan migrate --force --no-interaction
     "${installed[@]}" up -d --no-deps --no-build --pull never invoiceninja
-    if ! wait_health "$app" || ! assert_live || ! migrations_ready "$app"; then
+    if ! wait_health "$app" || ! assert_live || ! migrations_ready "$app" || ! web_routes_ready "$app"; then
         "${installed[@]}" stop invoiceninja
         fail "New app failed verification; left stopped for recovery"
     fi
