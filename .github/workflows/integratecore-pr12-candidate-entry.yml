@@ -1,17 +1,66 @@
-name: IntegrateCore PR 12 isolated candidate
+name: IntegrateCore isolated private candidate (no artifact upload)
 on:
   push:
     branches: [ci/integratecore-pr12-candidate-20261126]
     paths: [.github/workflows/integratecore-pr12-candidate-entry.yml]
 permissions: {}
+concurrency:
+  group: integratecore-immutable-candidate
+  cancel-in-progress: false
 jobs:
   candidate:
-    if: github.repository == 'IntegrateCore/invoiceninja' && github.ref == 'refs/heads/ci/integratecore-pr12-candidate-20261126'
+    if: github.repository == 'IntegrateCore/invoiceninja' && github.event_name == 'push' && github.ref == 'refs/heads/ci/integratecore-pr12-candidate-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write
-    uses: IntegrateCore/invoiceninja/.github/workflows/integratecore-candidate.yml@3891983ee48b2b15477bcd5250f7a24495fa8af0
-    with:
-      release_sha: 3891983ee48b2b15477bcd5250f7a24495fa8af0
-      backend_sha: 00d0393f7035c9aef53e1d3424fd96e4fb2f5826
-      ui_sha: 98090aa2595fddca5d1e8433c4436d1292245ec7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3891983ee48b2b15477bcd5250f7a24495fa8af0
+          persist-credentials: false
+          sparse-checkout: scripts/integratecore-release
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          extensions: bcmath, gd, imagick, intl, mbstring, pdo_mysql, soap, zip
+          tools: composer:v2
+          coverage: none
+      - name: Verify the release gates
+        run: bash scripts/integratecore-release/test-release-gates.sh
+      - name: Publish and verify only the exact private candidate
+        shell: bash
+        env:
+          BACKEND_SHA: 00d0393f7035c9aef53e1d3424fd96e4fb2f5826
+          UI_SHA: 98090aa2595fddca5d1e8433c4436d1292245ec7
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          state=$(mktemp -d "$RUNNER_TEMP/private-candidate.XXXXXXXX")
+          trap 'rm -rf -- "$state"' EXIT
+          test "$(git rev-parse HEAD)" = 3891983ee48b2b15477bcd5250f7a24495fa8af0
+          if ! bash scripts/integratecore-release/candidate.sh "$BACKEND_SHA" "$UI_SHA" "$GITHUB_ACTOR" "$state/handoff.json" >"$state/candidate.log" 2>&1; then
+            if grep -Fq 'Cannot verify the existing private backend package' "$state/candidate.log"; then
+              echo 'Candidate blocked: explicit private package check did not pass'
+            elif grep -Eq 'digest: sha256:[a-f0-9]{64} size:' "$state/candidate.log"; then
+              echo 'Candidate failed after registry publication; no verified handoff'
+            else
+              echo 'Candidate failed before a verified publication; no handoff'
+            fi
+            exit 1
+          fi
+          verified=$(jq -ces --arg b "$BACKEND_SHA" --arg u "$UI_SHA" '
+            select(length == 1) | .[0] | select(
+              keys == ["backend","image","php_base","ui","version"] and
+              .version == 1 and .backend == $b and .ui == $u and
+              (.php_base | test("^sha256:[a-f0-9]{64}$")) and
+              (.image | test("^ghcr[.]io/integratecore/invoiceninja@sha256:[a-f0-9]{64}$"))
+            )
+          ' "$state/handoff.json")
+          printf 'Verified private candidate: %s\n' "$verified"
+          echo 'Reviewed gates passed: package privacy, runtime/provenance, regression tests, registry config, fresh database HTTP and migrations'
