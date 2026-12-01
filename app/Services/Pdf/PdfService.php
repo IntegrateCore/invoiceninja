@@ -100,7 +100,7 @@ class PdfService
 
         $htmlEngine = ($this->invitation instanceof \App\Models\PurchaseOrderInvitation)
                                     ? new VendorHtmlEngine($this->invitation)
-                                    : new HtmlEngine($this->invitation);
+                                    : new HtmlEngine($this->invitation, documentLogos: true);
 
         $htmlEngine->setSettings($this->config->settings);
 
@@ -231,7 +231,7 @@ class PdfService
 
         $htmlEngine = ($this->invitation instanceof \App\Models\PurchaseOrderInvitation)
                                     ? new VendorHtmlEngine($this->invitation)
-                                    : new HtmlEngine($this->invitation);
+                                    : new HtmlEngine($this->invitation, documentLogos: true);
 
         // HtmlEngine pulls settings directly from the client/company on construct,
         // so propagate our resolved (possibly overridden) settings before it reads them.

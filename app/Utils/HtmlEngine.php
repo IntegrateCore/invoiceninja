@@ -69,7 +69,7 @@ class HtmlEngine
      * @param  InvoiceInvitation | CreditInvitation | RecurringInvoiceInvitation | QuoteInvitation $invitation
      * @return void
      */
-    public function __construct($invitation)
+    public function __construct($invitation, private bool $documentLogos = false)
     {
         $this->invitation = $invitation;
 
@@ -678,18 +678,23 @@ class HtmlEngine
 
         $data['$spc_qr_code'] = ['value' => $this->company->present()->getSpcQrCode($this->client->currency()->code, $this->entity->number, $this->entity->balance, $this->helpers->formatCustomFieldValue($this->company->custom_fields, 'company1', $this->settings->custom_value1, $this->client)), 'label' => ''];
 
-        if (Ninja::isHosted()) {
-            $logo = $this->company->present()->logo($this->settings);
-        } else {
-            $logo = $this->company->present()->logo_base64($this->settings);
-        }
-
-        $logo_url = $this->company->present()->logo($this->settings);
-
+        $presenter = $this->company->present();
+        $issuer = $this->documentLogos ? $this->company->settings : $this->settings;
+        $logo = Ninja::isHosted() ? $presenter->logo($issuer) : $presenter->logo_base64($issuer);
         $data['$company.logo'] = ['value' => $logo ?: ' ', 'label' => ctrans('texts.logo')];
         $data['$company_logo'] = &$data['$company.logo'];
+        $data['$company.logo_url'] = ['value' => $presenter->logo($issuer) ?: ' ', 'label' => ctrans('texts.logo')];
 
-        $data['$company.logo_url'] = ['value' => $logo_url ?: ' ', 'label' => ctrans('texts.logo')];
+        if ($this->documentLogos) {
+            $recipientLogo = $this->client->settings->company_logo ?? '';
+            $showRecipient = $recipientLogo !== '' && $recipientLogo !== ($issuer->company_logo ?? '');
+            $data['$client.logo'] = [
+                'value' => $showRecipient
+                    ? (Ninja::isHosted() ? $presenter->logo($this->settings) : $presenter->logo_base64($this->settings))
+                    : '',
+                'label' => ctrans('texts.logo'),
+            ];
+        }
 
         $data['$company1'] = ['value' => $this->helpers->formatCustomFieldValue($this->company->custom_fields, 'company1', $this->settings->custom_value1, $this->client) ?: ' ', 'label' => $this->helpers->makeCustomField($this->company->custom_fields, 'company1')];
         $data['$company2'] = ['value' => $this->helpers->formatCustomFieldValue($this->company->custom_fields, 'company2', $this->settings->custom_value2, $this->client) ?: ' ', 'label' => $this->helpers->makeCustomField($this->company->custom_fields, 'company2')];

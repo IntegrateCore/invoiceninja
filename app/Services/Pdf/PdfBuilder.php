@@ -1975,6 +1975,18 @@ class PdfBuilder
             return $elements;
         }
 
+        if (!empty($this->service->html_variables['values']['$client.logo'])) {
+            $elements[] = [
+                'element' => 'img',
+                'properties' => [
+                    'src' => '$client.logo',
+                    'alt' => ctrans('texts.client') . ' ' . ctrans('texts.logo'),
+                    'data-ref' => 'client_details-logo',
+                    'style' => 'display:block; max-height:32px; max-width:130px; margin-bottom:4px;',
+                ],
+            ];
+        }
+
         $variables = $this->service->config->pdf_variables['client_details'];
 
         // 2025-03-03 - Prevent duplicating contact/client name

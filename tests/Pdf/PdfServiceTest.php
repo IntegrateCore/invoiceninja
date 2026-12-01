@@ -648,6 +648,38 @@ class PdfServiceTest extends TestCase
 
     }
 
+    public function testIssuerAndRecipientLogosOnInvoice(): void
+    {
+        $settings = CompanySettings::defaults();
+        $settings->company_logo = '/storage/issuer.png';
+        $invoice = $this->stubInvoice($settings);
+        $client = $invoice->client;
+        $disk = \Illuminate\Support\Facades\Storage::fake(config('filesystems.default'));
+        $disk->put($invoice->company->company_key . '/issuer.png', 'issuer image');
+        $disk->put($invoice->company->company_key . '/recipient.png', 'recipient image');
+        config(['ninja.is_docker' => true]);
+        $invoice->design_id = \App\Models\Design::where('name', 'Playful')->firstOrFail()->id;
+        $invoice->save();
+
+        foreach (['/storage/recipient.png', '/storage/issuer.png', ''] as $override) {
+            $client->settings = (object) ['company_logo' => $override];
+            $client->save();
+            $pdf = (new PdfService($invoice->fresh()->invitations->first()))->boot();
+            $html = new \DOMDocument();
+            @$html->loadHTML($pdf->getHtml());
+            $xpath = new \DOMXPath($html);
+            $issuer = $xpath->query('//img[contains(@class,"company-logo")]')->item(0);
+            $this->assertNotNull($issuer);
+            $this->assertSame('data:image/png;base64,' . base64_encode('issuer image'), $issuer->getAttribute('src'));
+            $recipients = $xpath->query('//*[@id="client-details"]//img[@data-ref="client_details-logo"]');
+            $this->assertSame($override === '/storage/recipient.png' ? 1 : 0, $recipients->length);
+            if ($recipients->length) {
+                $this->assertSame('data:image/png;base64,' . base64_encode('recipient image'), $recipients->item(0)->getAttribute('src'));
+                $this->assertSame($override, $client->fresh()->getMergedSettings()->company_logo);
+            }
+        }
+    }
+
     public function testDefaultDesign()
     {
         $invitation = $this->invoice->invitations->first();
