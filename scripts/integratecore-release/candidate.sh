@@ -70,6 +70,7 @@ npm run build
     printf '\nVITE_IS_TEST=false\nVITE_PUSHER_APP_KEY=f0111a02782708da651f\n' >> .env
     cp "$work/backend/vite.config.ts.react" vite.config.js
     CYPRESS_INSTALL_BINARY=0 npm ci
+    npm test -- tests/unit/helpers/tasks/consulting-hours-warning.test.ts
     npm run build
 )
 rm -f public/index.html

@@ -132,3 +132,23 @@ migrations_ready() {
     status=$(docker exec "$1" php artisan migrate:status --no-ansi) || return 1
     [[ $status == *Ran* && $status != *Pending* ]]
 }
+
+require_branch_head() {
+    local ref
+    case "$1" in
+        staging) ref=dev ;;
+        production) ref=main ;;
+        *) fail "Unknown deployment target" ;;
+    esac
+    curl -q -fsS --retry 2 --max-time 20 "https://api.github.com/repos/IntegrateCore/invoiceninja/git/ref/heads/$ref" |
+        jq -e --arg sha "$2" --arg ref "refs/heads/$ref" '.ref == $ref and .object.sha == $sha' >/dev/null ||
+        fail "Commit is no longer the head of $ref, or GitHub is unavailable"
+}
+
+web_routes_ready() {
+    local route code
+    for route in / /client/login; do
+        code=$(docker exec "$1" curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "http://127.0.0.1$route") || return 1
+        [[ $code == 200 || $code =~ ^30[12378]$ ]] || return 1
+    done
+}
