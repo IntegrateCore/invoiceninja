@@ -53,8 +53,8 @@ jobs:
       - run: composer install --no-scripts --no-interaction --no-progress --prefer-dist
       - name: Check release scripts and fork regressions
         env:
-          DB_PORT: ${{ job.services.mysql.ports[3306] }}
-          DB_PORT1: ${{ job.services.mysql.ports[3306] }}
+          DB_PORT: ${{ job.services.mysql.ports['3306'] }}
+          DB_PORT1: ${{ job.services.mysql.ports['3306'] }}
         run: |
           export APP_KEY="base64:$(openssl rand -base64 32)"
           bash scripts/integratecore-release/test-release-gates.sh
