@@ -161,7 +161,7 @@ else
     [[ $(available "$root") -ge $reserve ]] || fail "Disk reserve insufficient after backup"
 
     # Place the digest where normal Compose operations will reuse it.
-    cp "$backup/override.next.yml" "$override.next"
+    install -m 644 "$backup/override.next.yml" "$override.next"
     mv -T "$override.next" "$override"
     installed=(docker compose --project-name "$project" -f "$base" -f "$override")
     touch "$backup/candidate-start-attempted"
