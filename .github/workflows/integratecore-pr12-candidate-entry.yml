@@ -49,7 +49,8 @@ jobs:
           docker info --format 'Runner image store: {{.Driver}}'
           df -Pm . | awk 'NR==2 {print "Runner disk free MiB:", $4}'
           free -m | awk '/^Mem:/ {print "Runner RAM available MiB:", $7}'
-          if ! bash scripts/integratecore-release/candidate.sh "$BACKEND_SHA" "$UI_SHA" "$GITHUB_ACTOR" "$state/handoff.json" >"$state/candidate.log" 2>&1; then
+          # Keep the outer log directory private, but preserve the reviewed build's checkout and asset modes.
+          if ! (umask 022; exec bash scripts/integratecore-release/candidate.sh "$BACKEND_SHA" "$UI_SHA" "$GITHUB_ACTOR" "$state/handoff.json") >"$state/candidate.log" 2>&1; then
             if grep -Fq 'Cannot verify the existing private backend package' "$state/candidate.log"; then
               echo 'Candidate blocked: explicit private package check did not pass'
             elif grep -Eq 'digest: sha256:[a-f0-9]{64} size:' "$state/candidate.log"; then
