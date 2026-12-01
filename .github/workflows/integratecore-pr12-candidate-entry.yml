@@ -35,6 +35,7 @@ jobs:
       - name: Publish and verify only the exact private candidate
         shell: bash
         env:
+          BUILDKIT_PROGRESS: plain
           BACKEND_SHA: 00d0393f7035c9aef53e1d3424fd96e4fb2f5826
           UI_SHA: 98090aa2595fddca5d1e8433c4436d1292245ec7
           GHCR_TOKEN: ${{ github.token }}
@@ -44,6 +45,10 @@ jobs:
           state=$(mktemp -d "$RUNNER_TEMP/private-candidate.XXXXXXXX")
           trap 'rm -rf -- "$state"' EXIT
           test "$(git rev-parse HEAD)" = 3891983ee48b2b15477bcd5250f7a24495fa8af0
+          docker version --format 'Runner Docker: {{.Server.Version}}'
+          docker info --format 'Runner image store: {{.Driver}}'
+          df -Pm . | awk 'NR==2 {print "Runner disk free MiB:", $4}'
+          free -m | awk '/^Mem:/ {print "Runner RAM available MiB:", $7}'
           if ! bash scripts/integratecore-release/candidate.sh "$BACKEND_SHA" "$UI_SHA" "$GITHUB_ACTOR" "$state/handoff.json" >"$state/candidate.log" 2>&1; then
             if grep -Fq 'Cannot verify the existing private backend package' "$state/candidate.log"; then
               echo 'Candidate blocked: explicit private package check did not pass'
@@ -67,6 +72,47 @@ jobs:
               pattern=$(cut -d: -f2- <<< "$entry")
               if grep -Eiq "$pattern" "$state/candidate.log"; then
                 printf 'Candidate diagnostic: %s\n' "$label"
+              fi
+            done
+            awk '
+              function category(line) {
+                if (line ~ /load build context|COPY [.] [.]|transferring context/) return "source-context"
+                if (line ~ /load metadata|resolve image config|docker-image:\/\//) return "base-image-resolution"
+                if (line ~ /php-runtime/ && line ~ /apt-get update/) return "runtime-os-packages"
+                if (line ~ /install-php-extensions.*imagick/) return "imagick-extension"
+                if (line ~ /install-php-extensions/) return "php-extensions"
+                if (line ~ /PHP_VERSION_ID|Missing or mismatched PHP extension/) return "php-runtime-check"
+                if (line ~ /google-chrome|chromium|linux_signing_key/) return "chrome-os-packages"
+                if (line ~ /composer install/) return "composer-dependencies"
+                if (line ~ /artisan package:discover/) return "application-bootstrap"
+                if (line ~ /exporting to image|exporting layers|naming to/) return "image-export"
+                return ""
+              }
+              /^#[0-9]+ / {
+                key = $1
+                cat = category($0)
+                if (cat != "") {
+                  stage[key] = cat
+                  last = cat
+                }
+                if ($0 ~ /^#[0-9]+ ERROR:/ && stage[key] != "") {
+                  print "BuildKit failed category:", stage[key]
+                  found = 1
+                }
+              }
+              END {if (!found && last != "") print "Last recognized BuildKit category:", last}
+            ' "$state/candidate.log" | sort -u
+            for entry in \
+              'resolver:failed to fetch anonymous token|failed to resolve source metadata|no such host|TLS handshake timeout' \
+              'download:context deadline exceeded|unexpected EOF|connection reset by peer|temporary failure resolving' \
+              'oom:out of memory|exit code: 137|resource exhausted' \
+              'runtime-permission:operation not permitted|failed to mount|permission denied' \
+              'apt:Unable to locate package|Failed to fetch|Hash Sum mismatch|exit code: 100' \
+              'docker-hub-rate-limit:toomanyrequests|429 Too Many Requests'; do
+              label=$(cut -d: -f1 <<< "$entry")
+              pattern=$(cut -d: -f2- <<< "$entry")
+              if grep -Eiq "$pattern" "$state/candidate.log"; then
+                printf 'BuildKit symptom: %s\n' "$label"
               fi
             done
             awk '/Dockerfile:[0-9]+/ {if (match($0,/Dockerfile:[0-9]+/)) print substr($0,RSTART,RLENGTH)}' "$state/candidate.log" | sort -u | head -12
