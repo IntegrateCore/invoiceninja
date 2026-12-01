@@ -1,23 +1,18 @@
-import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import { defineConfig, mergeConfig } from 'vite';
+import upstreamConfig from './vite.upstream.config.js';
 
-export default defineConfig({
-  plugins: [react()],
-  resolve: {
-    tsconfigPaths: true,
-  },
-  server: {
-    port: 3000,
-  },
-  build: {
-    assetsDir: '',
-    chunkSizeWarningLimit: 1500,
-    rolldownOptions: {
-      output: {
-        // This will output a single bundle file
-        entryFileNames: 'bundle.[hash].js',
-        manualChunks: undefined,
+// The Laravel admin shell serves the UI entry point from the public directory.
+export default defineConfig(async (environment) => {
+  const config = typeof upstreamConfig === 'function'
+    ? await upstreamConfig(environment)
+    : upstreamConfig;
+
+  return mergeConfig(config, {
+    build: {
+      assetsDir: '',
+      rolldownOptions: {
+        output: { entryFileNames: 'bundle.[hash].js' },
       },
     },
-  },
+  });
 });

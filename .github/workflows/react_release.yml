@@ -81,6 +81,7 @@ jobs:
           echo VITE_PUSHER_APP_KEY=f0111a02782708da651f >> .env.example
 
           cp .env.example .env
+          mv vite.config.js vite.upstream.config.js
           cp ../vite.config.ts.react ./vite.config.js
           sed -i '/"version"/c\  "version": " Latest Build - ${{ env.current_date }}",' package.json
           npm i
