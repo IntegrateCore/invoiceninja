@@ -52,6 +52,24 @@ jobs:
             else
               echo 'Candidate failed before a verified publication; no handoff'
             fi
+            for entry in \
+              'source:Source checkout mismatch|not our ref|could not resolve host' \
+              'regression:FAILURES!|No tests executed|Tests: [0-9]+, Assertions: [0-9]+, (Errors|Failures)' \
+              'docker-build:failed to solve|executor failed|did not complete successfully' \
+              'php-extension:No releases available|pecl.*(error|failed)|imagick.*(error|failed)|pdo_mysql.*(error|failed)' \
+              'assets:npm (error|ERR!)|error during build|Could not resolve.*\.tsx' \
+              'composer:Your lock file does not contain|requirement.*could not be resolved|Failed to download' \
+              'storage:no space left|disk quota' \
+              'db:Disposable MySQL failed|Smoke database did not' \
+              'runtime:Built image runtime or assets failed|Built image does not descend|PHP base has no reviewed runtime profile' \
+              'registry:ghcr[.]io.*(denied|unauthorized|403)|denied: (installation not allowed|permission_denied)|Could not resolve pushed digest'; do
+              label=$(cut -d: -f1 <<< "$entry")
+              pattern=$(cut -d: -f2- <<< "$entry")
+              if grep -Eiq "$pattern" "$state/candidate.log"; then
+                printf 'Candidate diagnostic: %s\n' "$label"
+              fi
+            done
+            awk '/Dockerfile:[0-9]+/ {if (match($0,/Dockerfile:[0-9]+/)) print substr($0,RSTART,RLENGTH)}' "$state/candidate.log" | sort -u | head -12
             exit 1
           fi
           verified=$(jq -ces --arg b "$BACKEND_SHA" --arg u "$UI_SHA" '
