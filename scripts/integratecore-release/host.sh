@@ -130,8 +130,21 @@ else
     # DB; never automatically start older code against a partially migrated DB.
     printf '%s\n' "$backup" > releases/recovery-required
     on_error() {
+        if [[ ! -e $backup/candidate-start-attempted ]]; then
+            # The previous container still has its original image and database schema.
+            if [[ -e $backup/override.before.yml ]]; then
+                cp -p "$backup/override.before.yml" "$override"
+            elif [[ -f $override ]] && cmp -s "$override" "$backup/override.next.yml"; then
+                rm -- "$override"
+            fi
+            if docker start "$app" >/dev/null && wait_health "$app"; then
+                rm -f releases/recovery-required
+                echo "Release stopped before migration; previous app is healthy" >&2
+                return
+            fi
+        fi
         docker stop "$app" >/dev/null 2>&1 || true
-        echo "Release interrupted; recovery instructions and backups: $backup" >&2
+        echo "Release interrupted; recovery materials: $backup" >&2
     }
     trap on_error EXIT
     trap 'exit 130' INT

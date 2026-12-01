@@ -20,7 +20,7 @@ jobs:
     outputs:
       handoff: ${{ steps.image.outputs.handoff }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Look up an already verified dev deployment
@@ -30,9 +30,10 @@ jobs:
       - id: staged
         run: test ! -s "$RUNNER_TEMP/handoff.json" || echo 'ready=true' >> "$GITHUB_OUTPUT"
       - if: steps.staged.outputs.ready != 'true'
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
+          package-manager-cache: false
       - if: steps.staged.outputs.ready != 'true'
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
         with:
@@ -60,7 +61,7 @@ jobs:
       contents: read
       packages: read
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: scripts/integratecore-release
@@ -77,7 +78,7 @@ jobs:
           printf '%s\n' "$HANDOFF" > "$RUNNER_TEMP/handoff.json"
           bash scripts/integratecore-release/send.sh "$RUNNER_TEMP/handoff.json"
       - name: Record the verified commit and image digest
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verified-deployment
           path: ${{ runner.temp }}/handoff.json
