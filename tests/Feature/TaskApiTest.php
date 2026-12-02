@@ -329,6 +329,41 @@ class TaskApiTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function testSavedBillableTimeShowsOnClientBeforeTaskCompletion(): void
+    {
+        $this->client->forceFill(['consulting_hours_balance' => 4])->saveQuietly();
+        $open = $this->company->task_statuses()->where('name', 'In progress')->firstOrFail();
+        $completed = $this->company->task_statuses()->where('name', 'Completed')->firstOrFail();
+        $task = Task::factory()->create([
+            'user_id' => $this->user->id,
+            'company_id' => $this->company->id,
+            'client_id' => $this->client->id,
+            'status_id' => $open->id,
+        ]);
+        $taskUrl = "/api/v1/tasks/{$task->hashed_id}";
+        $clientUrl = "/api/v1/clients/{$this->client->hashed_id}";
+        $this->withHeaders(['X-API-TOKEN' => $this->token, 'X-API-SECRET' => config('ninja.api_secret')]);
+
+        $start = now()->subDay()->startOfHour()->timestamp;
+        $timeLog = [
+            [$start, $start + 5400, '', true],
+            [$start + 5400, $start + 7200, '', false],
+        ];
+        $this->putJson($taskUrl, ['time_log' => $timeLog])->assertOk()->assertJsonPath('data.status_id', $open->hashed_id);
+        $this->getJson($clientUrl)->assertOk()->assertJsonPath('data.consulting_hours_balance', 2.5);
+        $this->getJson("$clientUrl/consulting_hours")->assertOk()->assertJsonPath('data.consulting_hours_balance', 2.5);
+
+        $this->putJson($taskUrl, ['status_id' => $completed->hashed_id])
+            ->assertOk()
+            ->assertJsonPath('data.status_id', $completed->hashed_id)
+            ->assertJsonPath('data.client_id', $this->client->hashed_id)
+            ->assertJsonPath('data.time_log', json_encode($timeLog));
+        $this->getJson("$clientUrl/consulting_hours")->assertOk()->assertJsonPath('data.consulting_hours_balance', 2.5);
+
+        $this->putJson($taskUrl, ['time_log' => []])->assertOk()->assertJsonPath('data.time_log', '[]');
+        $this->getJson("$clientUrl/consulting_hours")->assertOk()->assertJsonPath('data.consulting_hours_balance', 4);
+    }
+
     public function testTaskLogGenerationforInvoices()
     {
         $this->company->invoice_task_datelog = true;

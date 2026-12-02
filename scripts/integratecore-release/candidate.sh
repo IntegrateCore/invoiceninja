@@ -72,7 +72,8 @@ npm run build
     cp "$work/backend/vite.config.ts.react" vite.config.js
     CYPRESS_INSTALL_BINARY=0 npm ci
     for suite in tests/unit/components/{ClientFileLibraryFolders,ComboboxSearchRefresh}.test.ts \
-        tests/unit/helpers/{consulting-hours,tasks/consulting-hours-warning}.test.ts; do
+        tests/unit/helpers/{consulting-hours,tasks/consulting-hours-warning}.test.ts \
+        tests/unit/hooks/taskConsultingHoursRefetch.test.ts; do
         test -s "$suite"
     done
     npm test -- --maxWorkers=2
