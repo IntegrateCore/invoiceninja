@@ -7,9 +7,14 @@ php artisan migrate --force
 php artisan db:seed --force
 
 for file in \
+    tests/Unit/IntegrateCoreDocumentArchiveTest.php \
     tests/Unit/IntegrateCoreDocumentLibraryTest.php \
     tests/Unit/IntegrateCoreDocumentPreviewTest.php \
+    tests/Unit/IntegrateCoreFilePathsTest.php \
+    tests/Unit/IntegrateCoreFolderAdminTest.php \
+    tests/Unit/IntegrateCoreFolderPointerTest.php \
     tests/Unit/IntegrateCoreLibrarySafetyTest.php \
+    tests/Unit/IntegrateCoreLibraryScheduleTest.php \
     tests/Unit/CurrencyPrecisionMigrationTest.php \
     tests/Unit/PaymentDrivers/Stripe/StripeAmountConversionTest.php \
     tests/Unit/TaskRoundingTest.php \
@@ -30,5 +35,7 @@ test_method "$task" testPutAllowsFinalRunningTimeLogEntry
 test_method "$task" testBulkClientReassignmentMovesLegacyConsultingHoursViaApi
 test_method tests/Feature/ClientApiTest.php testTaskConsultingHoursSnapshotDoesNotRunClientFileSync
 test_method tests/Feature/Client/ClientMergeTest.php testMergeRetainsAlreadyChargedTaskTimeInCombinedBalance
+test_method tests/Feature/NPlusOneListTest.php testClientListWithComputedMobileHoursNPlusOne
+test_method tests/Feature/NPlusOneListTest.php testPaymentListWithInvoiceClientNPlusOne
 
 test_method tests/Pdf/PdfServiceTest.php testIssuerAndRecipientLogosOnInvoice

@@ -264,7 +264,10 @@ class IntegrateCoreFolderPointerTest extends TestCase
         self::assertSame([$selected->id], $filter->client_id($this->a->hashed_id)->pluck('id')->all());
         $controller = new class extends \App\Http\Controllers\ClientController {
             public function __construct() {}
-            protected function listResponse(\Illuminate\Database\Eloquent\Builder $query) { return $query->pluck('id')->all(); }
+            protected function listResponse(\Illuminate\Database\Eloquent\Builder $query, bool $include_relations = true)
+            {
+                return $query->pluck('id')->all();
+            }
         };
         self::assertSame([$selected->id], $controller->documents(new \App\Http\Requests\Client\ClientDocumentsRequest(), $this->a));
         ClientFileFolder::where('client_id', 1)->delete();

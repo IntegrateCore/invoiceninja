@@ -102,11 +102,16 @@ if assert_live; then
     echo "Already healthy on $image"
 else
     # The automated receiver supplies a temporary, read-only registry login.
+    cached_before_pull=false
+    if docker image inspect "$image" >/dev/null 2>&1; then cached_before_pull=true; fi
     docker pull "$image"
     verify_labels "$image" || fail "Candidate labels do not match the handoff"
     verify_runtime "$image" || fail "Candidate runtime check failed"
-    [[ $(available "$root") -ge $reserve && $(available "$docker_root") -ge $reserve ]] ||
+    if [[ $(available "$root") -lt $reserve || $(available "$docker_root") -lt $reserve ]]; then
+        # A failed first pull can otherwise leave too little space for the next release to enter preflight.
+        discard_unused_pull "$image" "$cached_before_pull"
         fail "Disk reserve insufficient after pull"
+    fi
     mkdir -p "$release"
     backup=$(mktemp -d "$release/attempt.XXXXXXXX")
     cp -p "$base" "$backup/compose.before.yml"
