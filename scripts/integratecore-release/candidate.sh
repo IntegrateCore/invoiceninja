@@ -84,7 +84,15 @@ find public -maxdepth 1 -name 'bundle.*.js' -delete
 test -s "$work/ui/dist/index.html"
 cp -a "$work/ui/dist/." public/
 
-docker build --platform linux/amd64 --pull --tag "$candidate" \
+mkdir -m 700 "$work/docker-auth"
+registry=(docker --config "$work/docker-auth")
+printf '%s' "$registry_token" | "${registry[@]}" login ghcr.io --username "$registry_user" --password-stdin
+cache_ref="$repository:build-cache-dev"
+cache_args=(--build-arg BUILDKIT_INLINE_CACHE=1 --build-arg "SYSTEM_PACKAGES_WEEK=$(date -u +%G-W%V)")
+if "${registry[@]}" manifest inspect "$cache_ref" >/dev/null 2>&1; then
+    cache_args+=(--cache-from "type=registry,ref=$cache_ref")
+fi
+"${registry[@]}" build --platform linux/amd64 --pull "${cache_args[@]}" --tag "$candidate" \
     --label org.opencontainers.image.source=https://github.com/IntegrateCore/invoiceninja \
     --label "org.opencontainers.image.revision=$backend" \
     --label "net.integratecore.ui.revision=$ui" \
@@ -139,9 +147,6 @@ docker exec -i "${app_env[@]}" -e APP_ENV=testing \
 docker rm -fv "$test_app" >/dev/null
 
 require_private_package "$registry_token"
-mkdir -m 700 "$work/docker-auth"
-registry=(docker --config "$work/docker-auth")
-printf '%s' "$registry_token" | "${registry[@]}" login ghcr.io --username "$registry_user" --password-stdin
 unset registry_token
 "${registry[@]}" push "$candidate" | tee "$work/push.log"
 published=$(sed -nE 's/^.*: digest: (sha256:[a-f0-9]{64}) size: [0-9]+$/\1/p' "$work/push.log")
@@ -164,6 +169,11 @@ start_db
 docker run -d --pull never --network "$network" "${app_env[@]}" --name "$smoke" -e APP_ENV=production "$image" >/dev/null
 wait_health "$smoke" || fail "Published digest failed fresh DB startup/HTTP health check"
 migrations_ready "$smoke" || fail "Smoke database did not finish migrations"
+if [[ ${GITHUB_REF:-} == refs/heads/dev ]]; then
+    # Pull requests cannot write this cache. Deployments continue to use the verified digest.
+    docker tag "$candidate" "$cache_ref"
+    "${registry[@]}" push "$cache_ref" >/dev/null || echo "Build cache was not updated" >&2
+fi
 # Publish the receipt atomically without replacing an existing handoff.
 (
     umask 077

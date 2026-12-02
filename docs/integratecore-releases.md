@@ -11,6 +11,8 @@ A push to `dev` deploys to the on-prem development server. A push to `main` depl
 
 The candidate uses the backend SHA and the public UI commit in `scripts/integratecore-release/ui-revision`. It builds the portal and React UI, tests the customized application and PHP runtime, publishes to private GHCR, then boots the registry digest against a second empty database. The successful deployment receipt holds source revisions, PHP base and image digest. Once a receipt expires, Actions rebuilds and verifies the exact inputs.
 
+Development builds publish a private Docker build cache after the image passes the fresh-database check. Builds reuse matching layers between pushes and refresh system packages on the first build each ISO week. Each deployment still selects an immutable image digest.
+
 ## Updating from Invoice Ninja
 
 Fetch the official `invoiceninja/invoiceninja` repository and merge its `v5-stable` branch into your development work. Review paths edited on both sides, especially API routes, branding, translations and client settings. Re-run the customization tests. Update the UI pin separately when changing the React source.
