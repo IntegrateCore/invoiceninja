@@ -312,6 +312,7 @@ class PaymentFilters extends QueryFilters
 
         if ($this->includesPath($requested_includes, 'invoices.client')) {
             $this->builder->with([
+                'invoices.client.company',
                 'invoices.client.locations',
             ]);
         }
