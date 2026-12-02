@@ -8,6 +8,8 @@ ENV APP_HOME=/var/www/html \
 
 WORKDIR /var/www/html
 
+# Release builds refresh cached operating system packages at least weekly.
+ARG SYSTEM_PACKAGES_WEEK=local
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
@@ -86,9 +88,10 @@ RUN chmod +x /usr/local/bin/entrypoint.sh \
     && chown -R www-data:www-data /var/www \
     && sed -i 's/^listen = 9000/listen = 127.0.0.1:9000/' /usr/local/etc/php-fpm.d/zz-invoiceninja.conf
 
-COPY composer.json composer.lock ./
+COPY --chown=www-data:www-data composer.json composer.lock ./
 
-RUN composer install \
+RUN --mount=type=cache,target=/var/www/.cache/composer,uid=33,gid=33 \
+    runuser -u www-data -- composer install \
         --no-dev \
         --no-interaction \
         --no-progress \
@@ -96,13 +99,12 @@ RUN composer install \
         --prefer-dist \
         --no-scripts
 
-COPY . .
+COPY --chown=www-data:www-data . .
 
-RUN mkdir -p /var/www/html/storage/framework/cache/data /var/www/html/storage/framework/sessions /var/www/html/storage/framework/views /var/www/html/bootstrap/cache \
-    && php artisan package:discover --ansi \
-    && chown -R www-data:www-data /var/www/html \
-    && find /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public -type d -exec chmod 755 {} \; \
-    && find /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public -type f -exec chmod 644 {} \;
+RUN runuser -u www-data -- mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views bootstrap/cache \
+    && runuser -u www-data -- php artisan package:discover --ansi \
+    && find storage bootstrap/cache public -type d ! -perm 0755 -exec chmod 755 {} + \
+    && find storage bootstrap/cache public -type f ! -perm 0644 -exec chmod 644 {} +
 
 HEALTHCHECK --start-period=90s CMD curl -fsS http://127.0.0.1/health >/dev/null || exit 1
 

@@ -18,9 +18,11 @@ if [ "${1:-}" = 'supervisord' ] || [ "$*" = 'supervisord -c /etc/supervisor/conf
         /var/www/html/storage/framework/views \
         /var/www/html/bootstrap/cache
 
-    chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public
-    find /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public -type f -exec chmod 644 {} \;
-    find /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public -type d -exec chmod 755 {} \;
+    # Repair bind mounts and older installations without copying correct image files into the writable layer.
+    find /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public \
+        \( ! -user www-data -o ! -group www-data \) -exec chown -h www-data:www-data {} +
+    find /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public -type f ! -perm 0644 -exec chmod 644 {} +
+    find /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public -type d ! -perm 0755 -exec chmod 755 {} +
 
     if [ ! -L /var/www/html/public/storage ]; then
         rm -rf /var/www/html/public/storage
