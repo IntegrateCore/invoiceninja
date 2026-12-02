@@ -32,6 +32,7 @@ test_method() {
 task=tests/Feature/TaskApiTest.php
 test_method "$task" testPutRejectsOverlapAfterFirstTimeLogPair
 test_method "$task" testPutAllowsFinalRunningTimeLogEntry
+test_method "$task" testSavedBillableTimeShowsOnClientBeforeTaskCompletion
 test_method "$task" testBulkClientReassignmentMovesLegacyConsultingHoursViaApi
 test_method tests/Feature/ClientApiTest.php testTaskConsultingHoursSnapshotDoesNotRunClientFileSync
 test_method tests/Feature/Client/ClientMergeTest.php testMergeRetainsAlreadyChargedTaskTimeInCombinedBalance
