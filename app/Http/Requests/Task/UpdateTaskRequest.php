@@ -217,7 +217,8 @@ class UpdateTaskRequest extends Request
 
         }
 
-        if (!isset($input['time_log']) || empty($input['time_log']) || $input['time_log'] == '{}' || $input['time_log'] == '[""]') {
+        if (array_key_exists('time_log', $input)
+            && (empty($input['time_log']) || in_array($input['time_log'], ['{}', '[""]'], true))) {
             $input['time_log'] = json_encode([]);
         }
 
