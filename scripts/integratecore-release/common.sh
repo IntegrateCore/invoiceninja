@@ -133,6 +133,14 @@ migrations_ready() {
     [[ $status == *Ran* && $status != *Pending* ]]
 }
 
+discard_unused_pull() {
+    local candidate=$1 cached_before_pull=$2 containers
+    [[ $cached_before_pull == false ]] || return 0
+    containers=$(docker ps -aq --filter "ancestor=$candidate") || return 0
+    [[ -z $containers ]] || return 0
+    docker image rm "$candidate" >/dev/null || echo "Could not release the newly downloaded image" >&2
+}
+
 require_branch_head() {
     local ref
     case "$1" in

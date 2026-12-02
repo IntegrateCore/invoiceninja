@@ -111,4 +111,26 @@ verify_manifest "$config" <<< "$manifest" >/dev/null
 reject verify_manifest "sha256:$(printf '%064d' 2)" <<< "$manifest"
 reject verify_manifest "$config" <<< "$(jq '.manifests=[]' <<< "$manifest")"
 reject verify_manifest "$config" <<< "$manifest $manifest"
-echo "Package privacy, runtime, provenance and registry manifest gates passed"
+(
+    image="$repository@$config"
+    removed='' fixture_containers='' inventory_ok=true
+    docker() {
+        case "$*" in
+            "ps -aq --filter ancestor=$image") "$inventory_ok" && printf '%s\n' "$fixture_containers" ;;
+            "image rm $image") removed=$image ;;
+            *) fail "Unexpected cleanup operation" ;;
+        esac
+    }
+    discard_unused_pull "$image" true
+    [[ -z $removed ]]
+    fixture_containers=existing
+    discard_unused_pull "$image" false
+    [[ -z $removed ]]
+    fixture_containers='' inventory_ok=false
+    discard_unused_pull "$image" false
+    [[ -z $removed ]]
+    inventory_ok=true
+    discard_unused_pull "$image" false
+    [[ $removed == "$image" ]]
+)
+echo "Package privacy, runtime, provenance, manifest and failed-pull cleanup gates passed"

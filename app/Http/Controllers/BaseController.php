@@ -760,13 +760,9 @@ class BaseController extends Controller
             }
 
             array_push($eager_loads, ...$this->tagIncludePaths($include));
-            // ClientTransformer's computed mobile field needs the owning company,
-            // including clients nested under invoices, payments, and other lists.
-            $segments = explode('.', $include);
-            foreach ($segments as $index => $segment) {
-                if ($segment === 'client' || $segment === 'clients') {
-                    $eager_loads[] = $this->eagerLoadIncludePath(implode('.', array_slice($segments, 0, $index + 1))) . '.company';
-                }
+            // ClientTransformer reads the owning company for the mobile consulting-hours field.
+            if ($root_include === 'client' || $root_include === 'clients') {
+                $eager_loads[] = $root_include . '.company';
             }
         }
 
