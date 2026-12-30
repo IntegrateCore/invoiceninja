@@ -54,7 +54,7 @@ trap 'kill "$proxy"' EXIT
 sleep 1
 curl -fsS "$QA_URL/health" |jq -e '.status=="ok"'
 failed=0
-for suite in client-library-browser client-library-preview-browser client-folder-pointer-browser hours; do
+for suite in client-library-browser client-library-preview-browser client-folder-pointer-browser hours templates; do
   echo "Checking $suite"
   node "$suite.mjs" || failed=1
 done
