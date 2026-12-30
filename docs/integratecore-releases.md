@@ -1,5 +1,11 @@
 # Deploying IntegrateCore Invoice Ninja
 
+> **Proposed compatibility change: PHP 8.3 minimum (was 8.2).** Use PHP 8.3–8.5 for source installs; the release image stays on 8.4 and updates to 8.4.29. For source installs run both `composer install` and `composer --working-dir=tools/verifactu --no-plugins install --no-scripts`. The image installs both locks.
+
+This follows upstream 5.14.3. Check any independent consumers before merging. Verifactu uses xmlseclibs 5.0.3 with phpseclib 3 in a separate autoloader so Socialite retains phpseclib 4. Audit both locks (also run `composer --working-dir=tools/verifactu audit --locked`). The verifier accepts only the application's whole-document RSA-SHA256 profile using a configured certificate. Recheck third-party formats before relying on them.
+
+Before any future rollout, update the privileged release receiver's runtime checks to match this image. This PR does not deploy or change installed receivers.
+
 A push to `dev` deploys to the on-prem development server. A push to `main` deploys to Hetzner. GitHub Actions reports success after the target runs the expected image, its migrations are complete, and its health, login and portal endpoints respond. See the [Release runs](https://github.com/IntegrateCore/invoiceninja/actions/workflows/release.yml).
 
 ## Ship a fix

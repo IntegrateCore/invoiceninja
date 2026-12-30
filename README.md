@@ -1,5 +1,7 @@
 # Invoice Ninja
 
+> **Proposed compatibility change: PHP 8.3 minimum (was 8.2).** Use PHP 8.3–8.5 for source installs; the release image stays on 8.4 and updates to 8.4.29. For source installs run both `composer install` and `composer --working-dir=tools/verifactu --no-plugins install --no-scripts`. The image installs both locks.
+
 This repo is set up for one source repo and one production image:
 
 1. Clone or pull this repo locally from `main`.

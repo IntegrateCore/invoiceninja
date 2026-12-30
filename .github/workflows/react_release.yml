@@ -53,7 +53,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
-          php-version: 8.2
+          php-version: 8.3
           extensions: mysql, mysqlnd, sqlite3, bcmath, gd, curl, zip, openssl, mbstring, xml
 
       - name: Checkout code
@@ -65,6 +65,7 @@ jobs:
         run: |
           composer config -g github-oauth.github.com ${{ secrets.GITHUB_TOKEN }}
           composer install --no-dev -o
+          composer --working-dir=tools/verifactu --no-plugins install --no-scripts --no-interaction --no-progress --prefer-dist --no-dev
 
       - name: Set current date to variable
         id: set_date

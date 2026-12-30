@@ -12,7 +12,6 @@
 
 namespace App\Services\EDocument\Standards\Verifactu\Models;
 
-use Illuminate\Support\Facades\Log;
 use RobRichards\XMLSecLibs\XMLSecurityKey;
 use RobRichards\XMLSecLibs\XMLSecurityDSig;
 use App\Services\EDocument\Standards\Verifactu\Models\IDOtro;
@@ -636,6 +635,8 @@ class Invoice extends BaseXmlModel implements XmlModelInterface
 
     public function signXml(\DOMDocument $doc): void
     {
+        require_once dirname(__DIR__, 6) . '/tools/verifactu/vendor/autoload.php';
+
         if (!file_exists($this->certificatePath)) {
             throw new \RuntimeException("Certificate file not found at: " . $this->certificatePath);
         }
@@ -643,115 +644,98 @@ class Invoice extends BaseXmlModel implements XmlModelInterface
             throw new \RuntimeException("Private key file not found at: " . $this->privateKeyPath);
         }
 
-        try {
-            $xmlContent = $doc->saveXML();
-            Log::debug("XML before signing:", ['xml' => $xmlContent]);
+        // Pretty-printing after signing changes the signed document.
+        $doc->formatOutput = false;
+        $objDSig = new XMLSecurityDSig(); //@phpstan-ignore-line
+        $objDSig->setCanonicalMethod(XMLSecurityDSig::EXC_C14N); //@phpstan-ignore-line
 
-            $objDSig = new XMLSecurityDSig(); //@phpstan-ignore-line
-            $objDSig->setCanonicalMethod(XMLSecurityDSig::EXC_C14N); //@phpstan-ignore-line
+        // Create a new security key
+        $objKey = new XMLSecurityKey(XMLSecurityKey::RSA_SHA256, ['type' => 'private']); //@phpstan-ignore-line
 
-            // Create a new security key
-            $objKey = new XMLSecurityKey(XMLSecurityKey::RSA_SHA256, ['type' => 'private']); //@phpstan-ignore-line
+        // Load the private key
+        $objKey->loadKey($this->privateKeyPath, true);
 
-            // Load the private key
-            $objKey->loadKey($this->privateKeyPath, true);
+        // Add the reference
+        $objDSig->addReference(
+            $doc,
+            XMLSecurityDSig::SHA256, //@phpstan-ignore-line
+            [
+                'http://www.w3.org/2000/09/xmldsig#enveloped-signature',
+                'http://www.w3.org/2001/10/xml-exc-c14n#',
+            ],
+            ['force_uri' => true]
+        );
 
-            // Add the reference
-            $objDSig->addReference(
-                $doc,
-                XMLSecurityDSig::SHA256, //@phpstan-ignore-line
-                [
-                    'http://www.w3.org/2000/09/xmldsig#enveloped-signature',
-                    'http://www.w3.org/2001/10/xml-exc-c14n#',
-                ],
-                ['force_uri' => true]
-            );
+        // Add the certificate to the security object
+        $objDSig->add509Cert(file_get_contents($this->certificatePath));
 
-            // Add the certificate to the security object
-            $objDSig->add509Cert(file_get_contents($this->certificatePath));
+        // Append the signature
+        $objDSig->sign($objKey);
 
-            // Append the signature
-            $objDSig->sign($objKey);
+        // Append the signature to the XML
+        $objDSig->appendSignature($doc->documentElement);
 
-            // Append the signature to the XML
-            $objDSig->appendSignature($doc->documentElement);
-
-            // Verify the signature
-            $objKey = new XMLSecurityKey(XMLSecurityKey::RSA_SHA256, ['type' => 'public']); //@phpstan-ignore-line
-            $objKey->loadKey($this->publicKeyPath, true, true);
-
-            if ($objDSig->verify($objKey) === 1) {
-                Log::debug("Signature verification successful");
-            } else {
-                Log::error("Signature verification failed");
-            }
-
-            $xmlContent = $doc->saveXML();
-            Log::debug("XML after signing:", ['xml' => $xmlContent]);
-
-        } catch (\Exception $e) {
-            Log::error("Error during XML signing: " . $e->getMessage(), [
-                'exception' => $e,
-                'trace' => $e->getTraceAsString(),
-            ]);
-            throw $e;
+        if (!$this->verifySignature($doc)) {
+            throw new \RuntimeException('Signed invoice did not verify');
         }
     }
 
     public function verifySignature(\DOMDocument $doc): bool
     {
-        if (!$this->publicKeyPath || !file_exists($this->publicKeyPath)) {
-            throw new \RuntimeException('Public key not found or not set');
+        require_once dirname(__DIR__, 6) . '/tools/verifactu/vendor/autoload.php';
+
+        $certificate = $this->publicKeyPath ?: $this->certificatePath;
+        if (!$certificate || !is_file($certificate)) {
+            throw new \RuntimeException('Public certificate not found or not set');
         }
 
+        // Accept only the whole-document profile emitted by our two signers.
+        // Do not dispatch arbitrary transforms or choose a key from the input.
+        if ($doc->doctype || !$doc->documentElement) {
+            return false;
+        }
+
+        $copy = clone $doc; // validateReference can remove the signature.
+        $xpath = new \DOMXPath($copy);
+        $xpath->registerNamespace('ds', XMLSecurityDSig::XMLDSIGNS);
+        $info = '/*/ds:Signature/ds:SignedInfo';
+        $ref = $info . '/ds:Reference';
+        $transforms = $xpath->query($ref . '/ds:Transforms/ds:Transform');
+        if ($xpath->query('//ds:Signature')->length !== 1
+            || $xpath->query($info)->length !== 1
+            || $xpath->query($ref)->length !== 1
+            || $xpath->query($ref . '[@URI=""]')->length !== 1
+            || $xpath->query($ref . '/ds:Transforms')->length !== 1
+            || $transforms->length < 1 || $transforms->length > 2
+            || $transforms[0]->getAttribute('Algorithm') !== XMLSecurityDSig::XMLDSIGNS . 'enveloped-signature'
+            || ($transforms->length === 2 && $transforms[1]->getAttribute('Algorithm') !== XMLSecurityDSig::EXC_C14N)) {
+            return false;
+        }
+
+        foreach ([
+            $info . '/ds:CanonicalizationMethod' => XMLSecurityDSig::EXC_C14N,
+            $info . '/ds:SignatureMethod' => XMLSecurityKey::RSA_SHA256,
+            $ref . '/ds:DigestMethod' => XMLSecurityDSig::SHA256,
+        ] as $path => $algorithm) {
+            $nodes = $xpath->query($path);
+            if ($nodes->length !== 1 || $nodes[0]->getAttribute('Algorithm') !== $algorithm) {
+                return false;
+            }
+        }
+
+        $key = new XMLSecurityKey(XMLSecurityKey::RSA_SHA256, ['type' => 'public']);
+        $key->loadKey($certificate, true, true);
+
+        $signature = new XMLSecurityDSig();
         try {
-            Log::info('Starting signature verification');
-            Log::debug('XML to verify: ' . $doc->saveXML());
-
-            // Get the signature node
-            $objXMLSecDSig = new XMLSecurityDSig(); //@phpstan-ignore-line
-
-            // Locate the signature
-            Log::debug('Locating signature');
-            $objDSig = $objXMLSecDSig->locateSignature($doc);
-            if (!$objDSig) {
-                throw new \RuntimeException('Signature not found in document');
+            if (!$signature->locateSignature($copy)) {
+                return false;
             }
+            $signature->canonicalizeSignedInfo();
 
-            // Canonicalize the signed info
-            Log::debug('Canonicalizing SignedInfo');
-            $objXMLSecDSig->canonicalizeSignedInfo();
-
-            // Validate references
-            Log::debug('Validating references');
-            try {
-                $objXMLSecDSig->validateReference();
-            } catch (\Exception $e) {
-                Log::error('Reference validation failed: ' . $e->getMessage());
-                throw $e;
-            }
-
-            // Get the key from the certificate
-            Log::debug('Locating key');
-            $objKey = $objXMLSecDSig->locateKey();
-            if (!$objKey) {
-                throw new \RuntimeException('Key not found in signature');
-            }
-
-            // Load the public key
-            Log::debug('Loading public key from: ' . $this->publicKeyPath);
-            $objKey->loadKey($this->publicKeyPath, false, true);
-
-            // Verify the signature
-            Log::debug('Verifying signature');
-            $result = $objXMLSecDSig->verify($objKey) === 1;
-
-            Log::info('Signature verification ' . ($result ? 'succeeded' : 'failed'));
-            return $result;
-        } catch (\Exception $e) {
-            Log::error('Error during signature verification: ' . $e->getMessage());
-            Log::error('Stack trace: ' . $e->getTraceAsString());
-            throw $e;
+            return $signature->verify($key) === 1 && $signature->validateReference();
+        } catch (\Exception) {
+            return false;
         }
     }
 

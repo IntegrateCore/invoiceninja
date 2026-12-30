@@ -89,6 +89,7 @@ RUN chmod +x /usr/local/bin/entrypoint.sh \
     && sed -i 's/^listen = 9000/listen = 127.0.0.1:9000/' /usr/local/etc/php-fpm.d/zz-invoiceninja.conf
 
 COPY --chown=www-data:www-data composer.json composer.lock ./
+COPY --chown=www-data:www-data tools/verifactu/composer.json tools/verifactu/composer.lock ./tools/verifactu/
 
 RUN --mount=type=cache,target=/var/www/.cache/composer,uid=33,gid=33 \
     runuser -u www-data -- composer install \
@@ -98,7 +99,9 @@ RUN --mount=type=cache,target=/var/www/.cache/composer,uid=33,gid=33 \
         --optimize-autoloader \
         --prefer-dist \
         --no-scripts \
-    && runuser -u www-data -- composer --no-plugins check-platform-reqs --no-dev
+    && runuser -u www-data -- composer --no-plugins check-platform-reqs --no-dev \
+    && runuser -u www-data -- composer --working-dir=tools/verifactu --no-plugins install --no-scripts --no-interaction --no-progress --prefer-dist --no-dev \
+    && runuser -u www-data -- composer --working-dir=tools/verifactu --no-plugins check-platform-reqs --no-dev
 
 COPY --chown=www-data:www-data . .
 

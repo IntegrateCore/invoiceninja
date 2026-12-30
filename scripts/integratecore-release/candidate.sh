@@ -60,6 +60,7 @@ digest "$php_base" && grep -Fxq 'FROM php-runtime AS app' Dockerfile ||
 runtime_profile
 
 composer install --no-dev --no-scripts --no-interaction --no-progress --prefer-dist
+composer --working-dir=tools/verifactu --no-plugins install --no-scripts --no-interaction --no-progress --prefer-dist --no-dev
 CYPRESS_INSTALL_BINARY=0 npm ci
 rm -rf public/build
 npm run build

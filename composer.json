@@ -31,7 +31,7 @@
     ],
     "type": "project",
     "require": {
-        "php": "^8.2|^8.3|^8.4|^8.5",
+        "php": "^8.3|^8.4|^8.5",
         "ext-bcmath": "*",
         "ext-curl": "*",
         "ext-dom": "*",
@@ -98,7 +98,6 @@
         "pusher/pusher-php-server": "^7.2",
         "quickbooks/v3-php-sdk": "^6.2",
         "razorpay/razorpay": "2.*",
-        "robrichards/xmlseclibs": "^3.1",
         "sentry/sentry-laravel": "^4",
         "setasign/fpdf": "^1.8",
         "setasign/fpdi": "^2.6",
@@ -209,7 +208,7 @@
     },
     "config": {
         "platform": {
-            "php": "8.2.0"
+            "php": "8.3.0"
         },
         "preferred-install": "dist",
         "sort-packages": true,

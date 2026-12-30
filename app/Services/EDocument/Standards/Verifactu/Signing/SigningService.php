@@ -23,6 +23,8 @@ class SigningService
 
     public function sign()
     {
+        require_once dirname(__DIR__, 6) . '/tools/verifactu/vendor/autoload.php';
+
         $doc = new \DOMDocument();
         $doc->loadXML($this->xml);
 

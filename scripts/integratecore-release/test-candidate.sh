@@ -8,6 +8,7 @@ php artisan db:seed --force
 
 for file in \
     tests/Unit/Company/ImportBoundaryTest.php \
+    tests/Unit/VerifactuXmlTest.php \
     tests/Unit/IntegrateCoreDocumentArchiveTest.php \
     tests/Unit/IntegrateCoreDocumentLibraryTest.php \
     tests/Unit/IntegrateCoreDocumentPreviewTest.php \
