@@ -1,0 +1,25 @@
+<?php
+require '/var/www/html/vendor/autoload.php';
+$app=require '/var/www/html/bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+if(config('app.url')!=='http://127.0.0.1:8082'||config('integratecore.url')!=='http://file-library'||App\Models\User::sole()->email!=='fixture@example.test') exit(1);
+$co=App\Models\Company::sole();
+$client=App\Models\Client::findOrFail(7);
+$contact=$client->contacts()->sole();
+$contact->is_primary=true;$contact->send_email=true;$contact->saveQuietly();
+$item=new App\DataMapper\InvoiceItem();
+$item->product_key='Fixture';$item->notes='Service';$item->cost=100;$item->quantity=1;$item->line_total=100;$item->gross_line_total=100;
+$i=App\Factory\InvoiceFactory::create($co->id,1);
+$i->client_id=7;
+$i->number='FIXTURE-001';
+$i->terms='<div class="brand"><p>Legacy consulting clause</p><table><tbody><tr><td>Template reference</td></tr></tbody></table></div>';
+$i->public_notes='<p><strong>Historical note</strong></p>';
+$i->footer='<p>Preserved footer</p>';
+$i->line_items=[$item];
+$i->design_id=App\Models\Design::query()->orderBy("id")->firstOrFail()->id;
+$i->amount=100;
+$i->balance=100;
+$i->saveQuietly();
+$ii=App\Factory\InvoiceInvitationFactory::create($co->id,1);
+$ii->client_contact_id=$contact->id;$ii->invoice_id=$i->id;$ii->saveQuietly();
+echo $i->hashed_id;

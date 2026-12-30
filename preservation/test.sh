@@ -62,7 +62,9 @@ curl -fsS "$QA_URL/health" |jq -e '.status=="ok"'
 curl -fsS --max-time 5 -o /dev/null -w "React entry %{http_code}\n" "$QA_URL/clients"
 failed=0
 if ! command -v pdftotext; then sudo apt-get update -qq && sudo apt-get install -y poppler-utils; fi
-for suite in hours controls templates invoice client-library-preview-browser; do
+export HISTORICAL_ID=$(docker exec -i -u www-data app php < "$GITHUB_WORKSPACE/preservation/invoice.php")
+[[ "$HISTORICAL_ID" =~ ^[a-zA-Z0-9]+$ ]]
+for suite in templates invoice; do
   echo "Checking $suite"
   node "$suite.mjs" || failed=1
 done

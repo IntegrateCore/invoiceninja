@@ -7,16 +7,26 @@ const {client_id:id,token}=JSON.parse(fs.readFileSync(process.env.QA_SESSION_FIL
 const api=await request.newContext({baseURL:base,extraHTTPHeaders:{'X-API-TOKEN':token,Accept:'application/json'}});
 const terms='<div class="brand"><p>Legacy consulting clause</p><table><tbody><tr><td>Template reference</td></tr></tbody></table></div>';
 const notes='<p><strong>Historical note</strong></p>';
-const client=(await (await api.get('/api/v1/clients/'+id)).json()).data;
-const response=await api.post('/api/v1/invoices',{data:{client_id:id,terms,public_notes:notes,footer:'<p>Preserved footer</p>',invitations:[{client_contact_id:client.contacts[0].id}],line_items:[{product_key:'Fixture',notes:'Service',cost:100,quantity:1}]}});
-assert.ok(response.ok());
+const response=await api.get('/api/v1/invoices/'+process.env.HISTORICAL_ID);
+assert.equal(response.status(),200);
 const inv=(await response.json()).data;
 assert.equal(inv.terms,terms);
 const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH});
 try{
  const page=await browser.newPage({baseURL:base});page.setDefaultTimeout(18000);
- await page.addInitScript(({base,token})=>{if(location.origin===base)localStorage.setItem('X-NINJA-TOKEN',token)},{base,token});
- await page.goto('/invoices/'+inv.id+'/edit');
+ page.on('pageerror', e=>console.log('browser error',e.message.slice(0,140),e.stack?.split('\n').slice(1,3)));
+page.on('response',r=>{if(r.status()>=400) console.log('http',r.status(),new URL(r.url()).pathname.slice(0,60))});
+async function visit(path){
+ await page.goto('/clients');
+ await page.getByRole('columnheader',{name:'Time left (hours)',exact:true}).waitFor();
+ await page.evaluate(path=>{
+ const idx=history.state?.idx??0;
+ history.pushState({idx:idx+1,key:Math.random().toString(36)},'',path);
+ dispatchEvent(new PopStateEvent('popstate',{state:history.state}));
+ },path);
+}
+await page.addInitScript(({base,token})=>{if(location.origin===base)localStorage.setItem('X-NINJA-TOKEN',token)},{base,token});
+ await visit('/invoices/'+inv.id+'/edit');
  await page.getByText('Public Notes',{exact:true}).first().click();
  const visual=page.locator('.ProseMirror:visible').filter({hasText:'Historical note'}).first();
  await visual.click();await page.keyboard.press('End');await page.keyboard.type(' revised');
@@ -32,7 +42,7 @@ try{
  await page.getByRole('button',{name:/^Save( Invoice)?$/}).first().click();assert.ok((await saved).ok());
  const updated=(await (await api.get(path)).json()).data;
  assert.equal(updated.terms,next);assert.ok(updated.public_notes.includes('Historical note revised'));assert.ok(updated.public_notes.includes('<strong>'));assert.equal(updated.footer,inv.footer);
- await page.goto('/invoices/'+inv.id+'/edit');await page.getByText('Terms',{exact:true}).first().click();
+ await visit('/invoices/'+inv.id+'/edit');await page.getByText('Terms',{exact:true}).first().click();
  await source.click();await expect(area).toHaveValue(next);
  console.log('PASS invoice visual and source edits with saved layout, footer, reopen');
  const pdf=await api.get('/api/v1/invoice/'+updated.invitations[0].key+'/download');
