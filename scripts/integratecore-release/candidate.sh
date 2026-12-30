@@ -81,10 +81,14 @@ npm run build
     npm run build
     [[ -z $(find dist -type f -iname '*sentry*' -print -quit) ]] || fail "Unexpected Sentry asset in the self-hosted UI"
 )
+# This fresh release checkout contains a previous prebuilt admin, including
+# a retired editor chunk. Ship only the pinned UI, not two generations.
+test -s "$work/ui/dist/index.html"
+rm -rf -- public/react
 rm -f public/index.html
 find public -maxdepth 1 -name 'bundle.*.js' -delete
-test -s "$work/ui/dist/index.html"
 cp -a "$work/ui/dist/." public/
+[[ -z $(find public -iname '*tinymce*' -print -quit) ]] || fail "Legacy editor in release"
 
 mkdir -m 700 "$work/docker-auth"
 registry=(docker --config "$work/docker-auth")
