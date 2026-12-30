@@ -44,7 +44,7 @@ for change in '.visibility="public"' 'del(.visibility)' '.name="wrong"' \
     fixture_package=$(jq "$change" <<< "$fixture_private") reject require_private_package "$fixture_token"
 done
 
-php_base=sha256:6d2c08c2ce0548e9bc55e21aab68f5a2613e635e4225fdea84290459728995e7
+php_base=sha256:8f2f9ada86be4a7b638132043aad265b384ff175a2204e17fd292850ce12a16a
 runtime_profile
 reject bash -c "$(declare -f fail runtime_profile); php_base=sha256:$(printf '%064d' 0); runtime_profile"
 
@@ -69,7 +69,7 @@ docker() {
         'run --rm --network none --entrypoint php fixture -r '*)
             php -r '
                 namespace ReleaseFixture;
-                const PHP_VERSION_ID = 80427;
+                const PHP_VERSION_ID = 80429;
                 function extension_loaded($e) {
                     global $argv;
                     return $e !== $argv[3];
@@ -90,13 +90,13 @@ docker() {
     esac
 }
 
-fixture_php=8.4.27 fixture_zip=1.22.8 fixture_fpm=8.4.27
+fixture_php=8.4.29 fixture_zip=1.22.8 fixture_fpm=8.4.29
 missing_extension= stale_extension=
 verify_runtime fixture >/dev/null
 missing_extension=zip reject verify_runtime fixture
-fixture_zip=8.4.27 reject verify_runtime fixture
+fixture_zip=8.4.29 reject verify_runtime fixture
 fixture_zip=1.22.7 reject verify_runtime fixture
-fixture_php=8.4.26 reject verify_runtime fixture
+fixture_php=8.4.27 reject verify_runtime fixture
 stale_extension=pdo_mysql reject verify_runtime fixture
 fixture_fpm=8.4.28 reject verify_runtime fixture
 

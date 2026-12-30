@@ -49,9 +49,9 @@ verify_labels() {
 # Reviewed Dockerfile base. The PHP source bundled with this image declares
 # ZIP 1.22.8 in ext/zip/php_zip.h; that version is independent of PHP_VERSION.
 runtime_profile() {
-    [[ $php_base == sha256:6d2c08c2ce0548e9bc55e21aab68f5a2613e635e4225fdea84290459728995e7 ]] ||
+    [[ $php_base == sha256:8f2f9ada86be4a7b638132043aad265b384ff175a2204e17fd292850ce12a16a ]] ||
         fail "PHP base has no reviewed runtime profile"
-    expected_php=8.4.27
+    expected_php=8.4.29
     expected_zip=1.22.8
 }
 
@@ -70,7 +70,7 @@ verify_manifest() {
 verify_runtime() {
     runtime_profile
     docker run --rm --network none --entrypoint php "$1" -r '
-        if (PHP_VERSION_ID < 80427 || PHP_VERSION_ID >= 80500 || PHP_VERSION !== $argv[1]) {
+        if (PHP_VERSION_ID < 80429 || PHP_VERSION_ID >= 80500 || PHP_VERSION !== $argv[1]) {
             fwrite(STDERR, "Unexpected PHP CLI version\n"); exit(1);
         }
         foreach (["bcmath","exif","gd","intl","soap","Zend OPcache","pdo_mysql"] as $e) {
