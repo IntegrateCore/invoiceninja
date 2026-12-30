@@ -9,7 +9,7 @@ const page=await browser.newPage({baseURL:base});page.setDefaultTimeout(15000);
 await page.addInitScript(({base,token})=>{if(location.origin===base)localStorage.setItem('X-NINJA-TOKEN',token)},{base,token});
 try{
 await page.goto('/settings/company_details/defaults');
-const source=page.getByRole('button',{name:'Source Code',exact:true}).first();
+const source=page.getByText(/^Source Code$/i).first();
 await source.click();
 const textarea=page.locator('textarea:visible').last();
 const original=await textarea.inputValue();
@@ -26,4 +26,4 @@ const response=await save;assert.equal(response.status(),200);
 assert.equal((await response.json()).data.settings.invoice_terms,next);
 await page.reload();await source.click();assert.equal(await textarea.inputValue(),next);
 console.log('PASS company invoice terms: custom source, unsafe rejection, edit, Save, API response and reload');
-}finally{await browser.close()}
+ }catch(err){console.log('fixture',new URL(page.url()).pathname,(await page.locator('body').innerText()).slice(-640));throw err}finally{await browser.close()}

@@ -32,4 +32,4 @@ $t->status_id=$open->id;
 $t->description='Preservation';
 $t->time_log='[]';
 $t->save();
-echo json_encode(['open'=>$open->hashed_id,'done'=>$done->hashed_id,'task'=>$t->hashed_id,'slot'=>$co->consulting_hours_custom_field]);
+echo "rounding ".$co->settings->task_round_to_nearest." up=".(int)$co->settings->task_round_up."\n"; echo json_encode(['open'=>$open->hashed_id,'done'=>$done->hashed_id,'task'=>$t->hashed_id,'slot'=>$co->consulting_hours_custom_field]);

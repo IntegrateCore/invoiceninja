@@ -1,0 +1,41 @@
+import {chromium} from '@playwright/test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const base=process.env.QA_URL;
+assert.equal(base,'http://127.0.0.1:8082');
+const {client_id:id,token}=JSON.parse(fs.readFileSync(process.env.QA_SESSION_FILE));
+const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH});
+const page=await browser.newPage({baseURL:base});page.setDefaultTimeout(15000);
+await page.addInitScript(({base,token})=>{if(location.origin===base)localStorage.setItem('X-NINJA-TOKEN',token)},{base,token});
+try{
+await page.goto('/clients/'+id+'/documents_overview');
+const folder=page.locator('select').filter({has:page.locator('option[value="Folder6"]')});
+await folder.waitFor();
+const options=await folder.locator('option').allTextContents();
+assert.ok(options.some(t=>t.includes('Folder7')&&t.includes('This client')));
+assert.ok(options.some(t=>t.includes('Folder6')&&t.includes('Fixture 6')));
+assert.ok(options.filter(t=>t.includes('Folder QA')).length===2);
+await folder.selectOption('Folder6');
+await page.getByText(/Saving transfers this folder/).waitFor();
+await folder.selectOption('Folder7');
+console.log('PASS full folder selector, labels and transfer notice');
+await page.goto('/clients/'+id+'/edit');
+const field=label=>page.locator('dt').filter({hasText:label}).locator('..').locator('dd');
+const clickSave=async(method,path)=>{
+ const r=page.waitForResponse(r=>r.request().method()===method&&new URL(r.url()).pathname===path);
+ await page.getByRole('button',{name:'Save',exact:true}).first().click();
+ const result=await r;assert.ok(result.ok());return (await result.json()).data;
+};
+await field('Remaining hours').locator('input').fill('4.25');
+await page.keyboard.press('Tab');await page.waitForTimeout(500);
+assert.equal((await clickSave('PUT','/api/v1/clients/'+id)).consulting_hours_balance,4.25);
+console.log('PASS editable balance persistence');
+await page.goto('/products/create');
+await field(/^Item/).locator('input').first().fill('QA consultation');
+await field('Consulting hours per quantity').locator('input').fill('2.5');
+await field('Marks consulting hours').getByRole('switch').click();
+await page.waitForTimeout(500);
+const product=await clickSave('POST','/api/v1/products');
+assert.equal(Number(product.custom_value1),2.5);assert.equal(product.custom_value2,'consulting-hours');
+console.log('PASS product marker and quantity persisted');
+}finally{await browser.close()}
