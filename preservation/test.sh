@@ -48,11 +48,7 @@ docker exec app php artisan integratecore:consulting-hours-mobile 1
 docker exec -i -u www-data app php < "$GITHUB_WORKSPACE/preservation/seed.php" > "$work/seed.json"
 head -1 "$work/seed.json" |grep "^rounding "; sed -i "1d" "$work/seed.json"
 docker exec -i -u www-data app php /dev/stdin create <dev-session.php >"$QA_SESSION_FILE"
-run=$(openssl rand -hex 8)
-docker exec -i -u www-data app php /dev/stdin create "$run" <dev-preview-fixtures.php >"$QA_FIXTURES_FILE"
-docker exec -i -u www-data app php /dev/stdin create "$run" <dev-folder-pointer-fixtures.php >"$QA_FOLDER_FIXTURES"
 jq -r '.token,.portal_key' "$QA_SESSION_FILE" |while read -r v; do echo "::add-mask::$v"; done
-jq -r '.token.value,.contacts[].portal_key' "$QA_FOLDER_FIXTURES" |while read -r v; do echo "::add-mask::$v"; done
 # Loopback only; app and storage have no egress. No artifacts or sessions uploaded.
 node -e 'const net=require("net");net.createServer(c=>{const s=net.connect(80,"172.28.0.7");c.on("error",()=>s.destroy());s.on("error",()=>c.destroy());c.pipe(s).pipe(c)}).listen(8082,"127.0.0.1")' &
 proxy=$!
@@ -63,9 +59,10 @@ curl -fsS --max-time 5 -o /dev/null -w "React entry %{http_code}\n" "$QA_URL/cli
 failed=0
 if ! command -v pdftotext; then sudo apt-get update -qq && sudo apt-get install -y poppler-utils; fi
 export HISTORICAL_ID=$(docker exec -i -u www-data app php < "$GITHUB_WORKSPACE/preservation/invoice.php")
-[[ "$HISTORICAL_ID" =~ ^[a-zA-Z0-9]+$ ]]
+if ! [[ "$HISTORICAL_ID" =~ ^[a-zA-Z0-9]+$ ]]; then echo "Stored draft seed failed"; failed=1; unset HISTORICAL_ID; fi
 for suite in templates invoice; do
   echo "Checking $suite"
+  if [[ "$suite" = invoice && -z "${HISTORICAL_ID:-}" ]]; then continue; fi
   node "$suite.mjs" || failed=1
 done
 exit "$failed"
