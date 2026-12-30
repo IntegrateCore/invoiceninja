@@ -32,7 +32,7 @@ mkdir -p /srv
 /bin/filebrowser -d /fixture.db users add reviewer "$FIXTURE" --perm.admin >/dev/null
 exec /bin/filebrowser -d /fixture.db -r /srv -a 0.0.0.0 -p 80'
 for i in {1..60}; do docker exec mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -h127.0.0.1 -uninja ninja -e "SELECT 1"' 2>/dev/null && break; sleep 2; done
-docker run -d --network fixture --ip 172.28.0.7 --name app -e APP_ENV=production -e APP_URL="$QA_URL" -e APP_KEY="$key" \
+docker run -d --network fixture --ip 172.28.0.7 --name app -e APP_ENV=production -e REQUIRE_HTTPS=false -e SESSION_SECURE_COOKIE=false -e APP_URL="$QA_URL" -e APP_KEY="$key" \
  -e DB_CONNECTION=mysql -e DB_HOST=mysql -e DB_DATABASE=ninja -e DB_DATABASE3=ninja -e DB_USERNAME=ninja -e DB_PASSWORD="$secret" \
  -e MULTI_DB_ENABLED=false -e NINJA_ENVIRONMENT=selfhost -e CACHE_DRIVER=redis -e CACHE_STORE=redis -e REDIS_HOST=redis -e SESSION_DRIVER=redis -e QUEUE_CONNECTION=sync -e MAIL_MAILER=array -e SCOUT_DRIVER=null -e BROADCAST_DRIVER=log \
  -e IN_USER_EMAIL=fixture@example.test -e IN_PASSWORD="$secret" -e INTEGRATECORE_FILES_ENABLED=true -e INTEGRATECORE_FILES_URL=http://file-library -e INTEGRATECORE_FILES_USERNAME=reviewer -e INTEGRATECORE_FILES_PASSWORD="$secret" ic-fixture
@@ -53,7 +53,28 @@ proxy=$!
 trap 'kill "$proxy"' EXIT
 sleep 1
 curl -fsS "$QA_URL/health" |jq -e '.status=="ok"'
+curl -fsS --max-time 5 -o /dev/null -w "React entry %{http_code}\n" "$QA_URL/clients"
 failed=0
+# Only the disposable DB made in this Actions job. Restore into a separate schema.
+test "$QA_URL" = http://127.0.0.1:8082 && test "$GITHUB_ACTIONS" = true
+test "$(docker inspect -f '{{.Config.Image}}' app)" = ic-fixture
+docker exec mysql sh -ec '
+export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+mysqldump -uroot --single-transaction --quick --no-tablespaces --routines --triggers ninja >/tmp/synthetic.sql
+grep -q "^-- Dump completed" /tmp/synthetic.sql
+mysql -uroot -e "CREATE DATABASE synthetic_restore"
+mysql -uroot synthetic_restore </tmp/synthetic.sql
+for tbl in clients documents client_file_folders tasks; do
+ a=$(mysql -uroot -Nse "CHECKSUM TABLE ninja.$tbl" |cut -f2)
+ b=$(mysql -uroot -Nse "CHECKSUM TABLE synthetic_restore.$tbl" |cut -f2)
+ test -n "$a" && test "$a" != NULL && test "$a" = "$b" || exit 1
+done'
+docker exec app bash -euc '
+mkdir /tmp/fixture-restore
+tar --acls --xattrs -C /var/www/html -czf /tmp/synthetic.tgz storage/app
+tar -C /tmp/fixture-restore -xzf /tmp/synthetic.tgz
+diff -qr storage/app /tmp/fixture-restore/storage/app >/dev/null'
+echo "PASS generated SQL and storage recovery"
 for suite in client-library-browser client-library-preview-browser client-folder-pointer-browser hours templates; do
   echo "Checking $suite"
   node "$suite.mjs" || failed=1
