@@ -1,0 +1,30 @@
+name: Disposable preservation
+on:
+  push:
+    branches: [ci/preservation-20261230]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      BACKEND: 35c8ecd539450d67a779bc2905b9e2b193507c45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          extensions: bcmath, gd, imagick, intl, mbstring, pdo_mysql, soap, zip
+          tools: composer:v2
+          coverage: none
+      - name: Assemble exact source pair using release asset steps (no registry credentials)
+        run: bash preservation/build.sh
+      - name: Generated data only
+        run: bash preservation/test.sh
