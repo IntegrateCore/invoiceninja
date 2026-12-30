@@ -25,7 +25,7 @@ await page.goto('/products/create');await page.getByText('Marks consulting hours
 console.log('PASS client edit and product controls');
 await page.goto('/tasks/'+task+'/edit');
 const duration=page.locator('input[value="01:00:00"]').first();
-await duration.fill('02:00:00');await duration.blur();await page.waitForTimeout(1450);
+await duration.fill('02:00:00');await page.keyboard.press('Tab');await page.waitForTimeout(1450);
 const save=page.waitForResponse(r=>r.request().method()==='PUT'&&new URL(r.url()).pathname===t);
 await page.getByRole('button',{name:'Save',exact:true}).first().click();
 assert.equal((await save).status(),200);

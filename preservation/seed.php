@@ -4,7 +4,7 @@ $app=require '/var/www/html/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 if(config('app.url')!=='http://127.0.0.1:8082'|| config('integratecore.url')!=='http://file-library'||App\Models\Client::withTrashed()->exists()|| App\Models\User::sole()->email!=='fixture@example.test') throw new RuntimeException('Not an empty isolated fixture');
 $co=App\Models\Company::sole();
-$settings=$co->settings; $settings->invoice_terms='<div class="brand"><p>Hello $client.name</p><table><tbody><tr><td>$invoice.balance</td></tr></tbody></table></div>'; $co->settings=$settings; $co->save();
+$settings=$co->settings; $settings->name="Fixture Company"; $settings->invoice_terms='<div class="brand"><p>Hello $client.name</p><table><tbody><tr><td>$invoice.balance</td></tr></tbody></table></div>'; $co->settings=$settings; $co->save();
 $files=app(App\Services\IntegrateCore\ClientFiles::class);
 $lib=app(App\Services\IntegrateCore\FileLibrary::class);
 foreach([6,7] as $id){

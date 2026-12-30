@@ -75,7 +75,7 @@ tar --acls --xattrs -C /var/www/html -czf /tmp/synthetic.tgz storage/app
 tar -C /tmp/fixture-restore -xzf /tmp/synthetic.tgz
 diff -qr storage/app /tmp/fixture-restore/storage/app >/dev/null'
 echo "PASS generated SQL and storage recovery"
-for suite in client-library-browser client-library-preview-browser client-folder-pointer-browser hours templates; do
+for suite in client-library-browser client-library-preview-browser client-folder-pointer-browser hours templates visibility; do
   echo "Checking $suite"
   node "$suite.mjs" || failed=1
 done

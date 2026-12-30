@@ -8,14 +8,6 @@ const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECU
 const page=await browser.newPage({baseURL:base});page.setDefaultTimeout(15000);
 await page.addInitScript(({base,token})=>{if(location.origin===base)localStorage.setItem('X-NINJA-TOKEN',token)},{base,token});
 try{
-await page.goto('/clients/'+id+'/documents_overview');
-const row=page.getByRole('row').filter({hasText:'private.txt'});
-for(const label of ['Private','Shared']){
- const response=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().includes('/api/v1/documents/'));
- await row.getByRole('button',{name:label,exact:true}).click();assert.equal((await response).status(),200);
-}
-await row.getByRole('button',{name:'Private',exact:true}).waitFor();
-console.log('PASS visibility controls and refresh');
 await page.goto('/settings/company_details/defaults');
 const source=page.getByRole('button',{name:'Source Code',exact:true}).first();
 await source.click();
