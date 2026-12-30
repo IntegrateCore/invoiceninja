@@ -1550,6 +1550,9 @@ class CompanyImport implements ShouldQueue
             $new_document->width = $document->width;
             $new_document->height = $document->height;
             $new_document->is_default = $document->is_default;
+            // The schema defaults to public. Never publish private or unlabelled
+            // archive files just because a new Document is being created.
+            $new_document->is_public = in_array($document->is_public ?? null, [true, 1, '1'], true);
             $new_document->custom_value1 = $document->custom_value1;
             $new_document->custom_value2 = $document->custom_value2;
             $new_document->custom_value3 = $document->custom_value3;
