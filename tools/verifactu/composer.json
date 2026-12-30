@@ -1,0 +1,12 @@
+{
+    "name": "integratecore/verifactu-xml",
+    "description": "XML signing dependencies isolated from Socialite's phpseclib 4",
+    "require": {
+        "php": "^8.3",
+        "robrichards/xmlseclibs": "5.0.3"
+    },
+    "config": {
+        "platform": { "php": "8.3.0" },
+        "allow-plugins": false
+    }
+}

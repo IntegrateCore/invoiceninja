@@ -3,9 +3,9 @@
                         <div class="mb-4">
                             <p class="text-sm leading-6 font-medium text-gray-500">{{ $entity_type }} {{ $entity->number }}:</p>
                             @if($variables && $entity->terms)
-                                <h5 data-ref="entity-terms">{!! $entity->parseHtmlVariables('terms', $variables) !!}</h5>
+                                <h5 data-ref="entity-terms">{!! \App\Services\Pdf\Purify::cleanUntrustedDocument((string) $entity->parseHtmlVariables('terms', $variables), true) !!}</h5>
                             @elseif($entity->terms)
-                                <h5 data-ref="entity-terms" class="text-sm leading-5 text-gray-900">{!! $entity->terms !!}</h5>
+                                <h5 data-ref="entity-terms" class="text-sm leading-5 text-gray-900">{!! \App\Services\Pdf\Purify::cleanUntrustedDocument((string) $entity->terms, true) !!}</h5>
                             @else
                                 <i class="text-sm leading-5 text-gray-500">{{ ctrans('texts.not_specified') }}</i>
                             @endif

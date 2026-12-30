@@ -114,7 +114,7 @@ class PDF {
     }
 
     async handle() {
-        let pdf = await pdfjsLib.getDocument(this.url).promise;
+        let pdf = await pdfjsLib.getDocument({ url: this.url }).promise;
 
         let page = await pdf.getPage(this.currentPage);
 

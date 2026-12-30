@@ -34,7 +34,7 @@
 
     @if(strlen($client->getSetting('client_portal_terms')) > 1)
         @component('portal.ninja2020.components.general.pop-up', ['title' => __('texts.terms') ,'show_property' => 'tos'])
-            {!! $client->getSetting('client_portal_terms') !!}
+            {!! \App\Services\Pdf\Purify::cleanUntrustedDocument((string) $client->getSetting('client_portal_terms'), true) !!}
         @endcomponent
     @endif
 

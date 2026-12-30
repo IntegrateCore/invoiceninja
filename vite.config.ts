@@ -68,12 +68,19 @@ export default defineConfig({
         viteStaticCopy({
             targets: [
                 {
+                    src: 'node_modules/pdfjs-dist/legacy/build/pdf{,.worker}.min.mjs',
+                    dest: 'pdfjs',
+                    rename: { stripBase: true },
+                },
+                {
                     src: 'node_modules/@docuninja/builder2.0/dist/builder2.0.standalone.css',
                     dest: 'assets',
+                    rename: { stripBase: true },
                 },
                 {
                     src: 'node_modules/@docuninja/builder2.0/dist/builder.iife.js',
                     dest: 'assets',
+                    rename: { stripBase: true },
                 },
             ],
         }),

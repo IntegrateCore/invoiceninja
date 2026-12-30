@@ -7,7 +7,7 @@
   <title>{{ $white_label ? "" : config('ninja.app_name')  }}</title>
   <meta name="google-signin-client_id" content="{{ config('services.google.client_id') }}">
   <link rel="manifest" href="manifest.json?v={{ config('ninja.app_version') }}">
-  <script src="{{ asset('js/pdf.min.js') }}"></script>
+
 
   @if(config('services.microsoft.client_id'))
     <!-- Microsoft OAuth library -->
@@ -33,9 +33,6 @@
   <!-- End G Tag Manager -->
 
   @endif
-  <script type="text/javascript">
-    pdfjsLib.GlobalWorkerOptions.workerSrc = "{{ asset('js/pdf.worker.min.js') }}";
-  </script>
    <script>
     window.flutterConfiguration = {
       @if(!\App\Utils\Ninja::isHosted())
@@ -189,7 +186,18 @@
   
   </script>
 
-  <script defer src="{{ $path }}?v={{ config('ninja.app_version') }}" type="application/javascript"></script>
+  <script type="module">
+    // Flutter probes the global at startup; the worker must match the module.
+    try {
+      const pdf = await import(@json(asset('build/pdfjs/pdf.min.mjs') . '?v=' . config('ninja.app_version')));
+      pdf.GlobalWorkerOptions.workerSrc = @json(asset('build/pdfjs/pdf.worker.min.mjs') . '?v=' . config('ninja.app_version'));
+      window.pdfjsLib = pdf;
+    } finally {
+      const app = document.createElement('script');
+      app.src = @json($path . '?v=' . config('ninja.app_version'));
+      document.body.appendChild(app);
+    }
+  </script>
 
   <center style="padding-top: 150px" id="loader">
     <div class="loader"></div>

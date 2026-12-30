@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-FROM php:8.4.27-fpm-bookworm@sha256:6d2c08c2ce0548e9bc55e21aab68f5a2613e635e4225fdea84290459728995e7 AS php-runtime
+FROM php:8.4.29-fpm-bookworm@sha256:8f2f9ada86be4a7b638132043aad265b384ff175a2204e17fd292850ce12a16a AS php-runtime
 
 ENV APP_HOME=/var/www/html \
     COMPOSER_ALLOW_SUPERUSER=1 \
@@ -54,7 +54,7 @@ RUN set -eux; \
     done
 
 # Keep both SAPIs and the rebuilt extensions on a fixed PHP 8.4 release.
-RUN php -r 'if (PHP_VERSION_ID < 80427 || PHP_VERSION_ID >= 80500) { fwrite(STDERR, "PHP 8.4.27 or newer 8.4 is required\n"); exit(1); }' \
+RUN php -r 'if (PHP_VERSION_ID < 80429 || PHP_VERSION_ID >= 80500) { fwrite(STDERR, "PHP 8.4.29 or newer 8.4 is required\n"); exit(1); }' \
     && php-fpm -v | grep -F "PHP $(php -r 'echo PHP_VERSION;')" \
     && php -r 'foreach (["bcmath", "exif", "gd", "intl", "soap", "Zend OPcache"] as $extension) { if (!extension_loaded($extension) || phpversion($extension) !== PHP_VERSION) { fwrite(STDERR, "Missing or mismatched PHP extension: $extension\n"); exit(1); } }'
 
@@ -89,6 +89,7 @@ RUN chmod +x /usr/local/bin/entrypoint.sh \
     && sed -i 's/^listen = 9000/listen = 127.0.0.1:9000/' /usr/local/etc/php-fpm.d/zz-invoiceninja.conf
 
 COPY --chown=www-data:www-data composer.json composer.lock ./
+COPY --chown=www-data:www-data tools/verifactu/composer.json tools/verifactu/composer.lock ./tools/verifactu/
 
 RUN --mount=type=cache,target=/var/www/.cache/composer,uid=33,gid=33 \
     runuser -u www-data -- composer install \
@@ -97,7 +98,10 @@ RUN --mount=type=cache,target=/var/www/.cache/composer,uid=33,gid=33 \
         --no-progress \
         --optimize-autoloader \
         --prefer-dist \
-        --no-scripts
+        --no-scripts \
+    && runuser -u www-data -- composer --no-plugins check-platform-reqs --no-dev \
+    && runuser -u www-data -- composer --working-dir=tools/verifactu --no-plugins install --no-scripts --no-interaction --no-progress --prefer-dist --no-dev \
+    && runuser -u www-data -- composer --working-dir=tools/verifactu --no-plugins check-platform-reqs --no-dev
 
 COPY --chown=www-data:www-data . .
 

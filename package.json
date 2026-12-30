@@ -19,23 +19,35 @@
     "@tailwindcss/typography": "^0.5.19",
     "@types/node": "^26.2.0",
     "autoprefixer": "^10.5.0",
-    "laravel-vite-plugin": "^0.8.1",
+    "laravel-vite-plugin": "^3.2.2",
     "postcss": "^8.5.15",
     "tailwindcss": "^3.4.19",
-    "vite": "^4.5.14",
-    "vite-plugin-static-copy": "^0.17.1"
+    "vite": "^8.4.6",
+    "vite-plugin-static-copy": "^4.1.1"
   },
   "dependencies": {
     "@checkout.com/checkout-web-components": "^1.11.0",
-    "@docuninja/builder2.0": "^0.0.117",
-    "axios": "^0.32",
+    "@docuninja/builder2.0": "0.0.121",
+    "axios": "^0.36.0",
     "card-js": "^1.0.13",
     "card-validator": "^8.1.1",
     "clipboard": "^2.0.11",
     "dialog-polyfill": "0.5.6",
     "linkify-urls": "^4.1.0",
+    "pdfjs-dist": "6.5.438",
     "sass": "^1.100.0",
     "signature_pad": "^5.1.3"
   },
-  "type": "module"
+  "type": "module",
+  "overrides": {
+    "@docuninja/builder2.0": {
+      "pdfjs-dist": "5.4.624"
+    },
+    "sucrase": {
+      "glob": "15.0.20"
+    },
+    "@tailwindcss/typography": {
+      "postcss-selector-parser": "6.1.6"
+    }
+  }
 }

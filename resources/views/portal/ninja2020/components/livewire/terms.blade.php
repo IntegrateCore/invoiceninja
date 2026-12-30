@@ -5,9 +5,9 @@
             <div class="py-0">
                 <p class="text-sm leading-6 font-medium text-gray-500">{{ ctrans('texts.invoice') }} {{ $this->invoice->number }}:</p>
                 @if($variables && $this->invoice->terms)
-                    <h5 data-ref="entity-terms">{!! $this->invoice->parseHtmlVariables('terms', $variables) !!}</h5>
+                    <h5 data-ref="entity-terms">{!! \App\Services\Pdf\Purify::cleanUntrustedDocument((string) $this->invoice->parseHtmlVariables('terms', $variables), true) !!}</h5>
                 @elseif($this->invoice->terms)
-                    <h5 data-ref="entity-terms" class="text-sm leading-5 text-gray-900">{!! $this->invoice->terms !!}</h5>
+                    <h5 data-ref="entity-terms" class="text-sm leading-5 text-gray-900">{!! \App\Services\Pdf\Purify::cleanUntrustedDocument((string) $this->invoice->terms, true) !!}</h5>
                 @else
                     <i class="text-sm leading-5 text-gray-500">{{ ctrans('texts.not_specified') }}</i>
                 @endif

@@ -192,7 +192,7 @@ span {
         </button>
 
         <div id="terms" class="py-10 border-b-2 border-fuschia-600"  x-show="show_terms">
-            {!! \App\Services\Pdf\Purify::clean(html_entity_decode($terms), true) !!}
+            {!! \App\Services\Pdf\Purify::cleanUntrustedDocument(html_entity_decode($terms), true) !!}
         </div>
 
     </div>
