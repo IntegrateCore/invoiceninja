@@ -62,7 +62,7 @@
                         <dialog x-ref="dialog" class="portal-dialog" aria-modal="true" aria-labelledby="gateway-terms-title" data-error-message="{{ ctrans('texts.an_error_occurred_try_again') }}">
                             <div class="portal-dialog-body">
                                 <h2 id="gateway-terms-title" class="text-xl font-medium mb-4">{{ ctrans('texts.terms_of_service') }}</h2>
-                                <div class="text-sm">{!! nl2br($invoice_terms) !!}</div>
+                                <div class="text-sm">{!! \App\Services\Pdf\Purify::cleanUntrustedDocument((string) nl2br($invoice_terms), true) !!}</div>
                             </div>
                             <div class="portal-dialog-actions">
                                 <button @click="close()" type="button" class="button button-secondary">{{ ctrans('texts.close') }}</button>

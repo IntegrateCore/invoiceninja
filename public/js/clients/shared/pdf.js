@@ -114,7 +114,7 @@ var PDF = /*#__PURE__*/function () {
           while (1) switch (_context.prev = _context.next) {
             case 0:
               _context.next = 2;
-              return pdfjsLib.getDocument(this.url).promise;
+              return pdfjsLib.getDocument({ url: this.url }).promise;
             case 2:
               pdf = _context.sent;
               _context.next = 5;
